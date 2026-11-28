@@ -67,19 +67,20 @@ Initial runtime smoke tests attempted on 2026-11-28 were halted by external envi
 
 ### Step 10: Official v0.1.0 Tag & Release (`PENDING`)
 - Local commit `f608cc8` exists.
-- Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until all prior release gates (Steps 4, 7, 8, and 9) are fully satisfied.
+- Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until all prior release gates (Steps 4, 6, 7, 8, and 9) are fully satisfied.
 
 ---
 
 ## Feasible Launch Sequence & Release Gates for v0.1.0
 
-To ensure a feasible and consistent progression, the release gates follow an executable dependency order: Step 4 creates and pushes the public pre-release repository following user confirmation; only then can remote CI run on GitHub Actions; Step 8 conducts runtime verification across two assistant hosts; Step 9 gathers external tester feedback before release; and Step 10 tags and publishes the `v0.1.0` release. Remote CI is not required or expected to pass before the remote repository exists.
+To ensure a feasible and consistent progression, the release gates follow an executable dependency order: Step 4 creates and pushes the public pre-release repository following user confirmation; Step 7 runs remote CI; Step 8 verifies runtime compatibility in two assistant hosts; Step 6 runs paired baseline-versus-skill trials on the synthetic fixtures in a verified host; Step 9 gathers external tester feedback; and Step 10 tags and publishes `v0.1.0`. Remote CI is not required or expected to pass before the remote repository exists.
 
 ```mermaid
 flowchart LR
     S4["Step 4: Public Pre-Release Repo<br>(Create & push after user confirmation)"] --> S7["Step 7: Remote CI Run<br>(GitHub Actions green on GitHub)"]
     S7 --> S8["Step 8: Multi-Host Verification<br>(Runtime verified in 2 hosts)"]
-    S8 --> S9["Step 9: Tester Feedback<br>(Gather community feedback)"]
+    S8 --> S6["Step 6: Paired Evaluation Trials<br>(Baseline vs skill-assisted)"]
+    S6 --> S9["Step 9: Tester Feedback<br>(Gather community feedback)"]
     S9 --> S10["Step 10: Tag v0.1.0 Release<br>(Tag v0.1.0 & publish release)"]
 ```
 
@@ -99,12 +100,17 @@ flowchart LR
 - [ ] Verify that the assistant discovers each skill, reads `SKILL.md`, and produces an evidence-grounded review without crashing or rejecting syntax.
 - [ ] Update [`COMPATIBILITY.md`](COMPATIBILITY.md) with logged runtime execution traces.
 
-### Gate 4: External Developer Feedback & Revision (Step 9)
+### Gate 4: Paired Evaluation Trials (Step 6)
+- [ ] In at least one verified host, run the same task prompt against all three synthetic fixtures both without skills and with the relevant skills loaded.
+- [ ] Score each run against [`evals/rubric.md`](../evals/rubric.md); record host, model, prompt, condition, and evidence in the evaluation results.
+- [ ] Review missed findings, false positives, and unsupported certainty; revise the affected skill and rerun the relevant cases.
+
+### Gate 5: External Developer Feedback & Revision (Step 9)
 - [ ] Distribute synthetic evaluation fixtures and prompt templates to initial community testers.
 - [ ] Collect completed reports using [`FEEDBACK_TEMPLATE.md`](FEEDBACK_TEMPLATE.md).
 - [ ] Review scoring across the six rubric dimensions and address any confusing or ambiguous instructions identified in `SKILL.md` before the v0.1 release.
 
-### Gate 5: Tagged v0.1.0 Release (Step 10)
+### Gate 6: Tagged v0.1.0 Release (Step 10)
 - [ ] Verify that all documentation (`PROJECT_BRIEF.md`, `REFERENCE_STUDY.md`, `COMPATIBILITY.md`, `RELEASE_READINESS.md`) accurately reflects verified runtime and CI state.
 - [ ] Tag `v0.1.0` on the repository.
 - [ ] Publish the `v0.1.0` release notes on GitHub.
