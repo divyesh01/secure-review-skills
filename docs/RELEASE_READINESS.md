@@ -23,7 +23,7 @@ This document tracks the execution status of the 10-step launch plan from initia
 | **7** | **Validator & Automated CI** | `PARTIAL` | Zero-dependency validator (`scripts/validate_skills.py`) validates all 4 skills. Unit test suite passes 27/27 tests (`tests/test_validate_skills.py`). GitHub Actions workflow (`.github/workflows/validate.yml`) exists locally, but remote CI has not yet run because the remote repository does not yet exist. |
 | **8** | **Test in Two Agent Hosts** | `PENDING` | Local format validator passes, but runtime tests halted due to environment blockers (Codex CLI sandbox provisioning failure; Claude Code unauthenticated state; Copilot CLI not installed). Runtime status remains `NOT VERIFIED` across all hosts. |
 | **9** | **Gather Developer Feedback & Revise** | `PENDING` | Created standardized feedback template in [`FEEDBACK_TEMPLATE.md`](FEEDBACK_TEMPLATE.md). No external user or community feedback has been gathered yet. Revisions pending tester submissions. |
-| **10** | **Publish Official v0.1.0 Release** | `PENDING` | Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until prior release gates (Steps 4, 7, 8, and 9) are fully satisfied. |
+| **10** | **Publish Official v0.1.0 Release** | `PENDING` | Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until prior release gates (Steps 4, 6, 7, 8, and 9) are fully satisfied. |
 
 ---
 
@@ -55,8 +55,8 @@ The evaluation infrastructure is complete under `evals/`:
   - **Remote CI Run**: Remote CI has not yet run. It cannot execute until Step 4 creates and pushes the public pre-release repository to GitHub.
 
 ### Step 8: Multi-Host Runtime Smoke Tests (`PENDING`)
-Initial runtime smoke tests attempted on 2026-11-28 were halted by external environment blockers:
-- **Codex CLI (0.171.0-alpha.13.2)**: Failed due to shell runtime provisioning issues in the test sandbox; no files could be read.
+Runtime smoke tests attempted on 2026-11-28 were halted by external environment blockers:
+- **Codex CLI (0.171.0-alpha.13.2)**: An initial attempt and a fresh isolated retry failed due to shell runtime provisioning issues; neither could read the skill instructions or fixture source.
 - **Claude Code (2.1.266)**: Failed due to unauthenticated CLI state (`Not logged in`).
 - **GitHub Copilot CLI**: Not installed locally.
 - **Current Runtime Status**: `NOT VERIFIED` for all hosts. Step 8 requires verified runtime execution in at least two assistant hosts prior to v0.1 release. See [`COMPATIBILITY.md`](COMPATIBILITY.md) for full diagnostic breakdown.

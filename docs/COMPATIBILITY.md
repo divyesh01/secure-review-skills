@@ -33,9 +33,9 @@ The following table details documented skill folder paths and current empirical 
 
 ### 2. OpenAI Codex CLI (v0.171.0-alpha.13.2)
 - **Status**: `NOT VERIFIED`
-- **Empirical Attempt**: A local smoke test was initiated with skills copied into `.agents/skills/` inside an isolated temporary test directory.
-- **Observed Blocker**: The Codex CLI was unable to inspect or read the test project files because the CLI's read-only shell runtime failed to provision in the local test environment.
-- **Diagnostic Finding**: No host-level skill loading or model behavior could be observed. Execution stopped at the environment runtime provisioning step.
+- **Empirical Attempt**: Two local read-only smoke tests were attempted. The fresh retry placed all four skills under `.agents/skills/` in an isolated project and included one synthetic route at `src/route.py`; the prompt requested use of all four skills.
+- **Observed Blocker**: The Codex CLI's shell reader failed with `app runtime provisioning service is unavailable; refusing helper fallback` before it could read the skill instructions or route source. The failure repeated across attempted reads.
+- **Diagnostic Finding**: The CLI announced that it would read the requested instructions, but the actual `SKILL.md` ingestion, source review, and resulting behavior could not be observed. Runtime compatibility remains `NOT VERIFIED`; this is an environment blocker, not a demonstrated skill incompatibility.
 
 ### 3. Anthropic Claude Code (v2.1.266)
 - **Status**: `NOT VERIFIED`
