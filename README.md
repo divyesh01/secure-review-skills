@@ -70,6 +70,14 @@ This repository includes synthetic review fixtures and manual scoring instructio
 
 This project makes no claims regarding vulnerability detection coverage, correctness rates, benchmark standings, GitHub stars, or a published release.
 
+## Project Documents
+
+- [Project brief](docs/PROJECT_BRIEF.md): audience, scope, limitations, and v0.1 acceptance criteria.
+- [Reference study](docs/REFERENCE_STUDY.md): design lessons from related open-source skill repositories.
+- [Host compatibility](docs/COMPATIBILITY.md): documented install paths and current runtime verification status.
+- [Release readiness](docs/RELEASE_READINESS.md): the ten-step launch plan, current status, and release gates.
+- [Feedback template](docs/FEEDBACK_TEMPLATE.md): a structured form for trial reports and developer feedback.
+
 ---
 
 ## Scope & Limitations
