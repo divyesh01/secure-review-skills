@@ -83,8 +83,8 @@ The v0.1 release focuses on establishing a reproducible local baseline and then 
 - [x] **Comprehensive Test Suite**: 27 passing unit tests (`tests/test_validate_skills.py`).
 - [x] **CI Configuration**: Least-privilege GitHub Actions workflow (`.github/workflows/validate.yml`).
 - [x] **Open Source Licensing**: Permissive MIT License and contributing standards.
-- [ ] **Public Pre-Release Repository**: Public GitHub repository creation and initial push (pending user confirmation).
-- [ ] **Remote CI Verification**: Green execution of GitHub Actions on GitHub infrastructure (pending public repository creation and push).
+- [x] **Public Pre-Release Repository**: Created [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills) and pushed `main` at commit `886e502`.
+- [ ] **Remote CI Verification**: Initial run passed; verify the refreshed Node.js 24 action versions on the next push before marking this acceptance item complete.
 - [ ] **Agent Benchmark Trials**: Baseline-vs-skill-assisted agent trials and empirical evaluation scores (pending execution).
 - [ ] **Multi-Host Runtime Verification**: Verified smoke test execution in at least two agent hosts (pending environment resolution).
 - [ ] **Community Feedback Collection**: Structured tester reviews gathered via feedback template (pending external distribution).

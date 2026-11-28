@@ -7,3 +7,4 @@
 - Add a standard-library skill validator, 27 unit tests, and a least-privilege GitHub Actions workflow.
 - Document installation locations, security boundaries, contribution guidance, and the MIT license.
 - Add the project brief, reference study, host compatibility report, feedback template, and ten-step release-readiness plan.
+- Publish the public GitHub repository and receive a successful initial Actions run; refresh the workflow actions to current Node.js 24 releases.

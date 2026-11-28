@@ -6,7 +6,7 @@ This document tracks the execution status of the 10-step launch plan from initia
 
 > [!IMPORTANT]
 > **Candid Status Summary**:
-> As of **2026-11-28**, local deliverables (the 4 specification-conforming workflows, local repository layout, MIT licensing, synthetic evaluation fixtures, scoring rubric, offline validator, and 27 passing unit tests) are complete. Local checks pass. However, empirical and release gates remain incomplete: **Step 4 is `PARTIAL`** (local layout, license, and commit exist, but public GitHub repository creation and initial push are pending user confirmation); **Step 6 is `PARTIAL`** (fixtures, answer key, prompt, and rubric exist, but baseline-vs-skill-assisted agent trials and scores do not exist); **Step 7 is `PARTIAL`** (local validator and unit tests pass, but remote CI has not run); **Step 8 is `PENDING`** (runtime hosts are not verified); **Step 9 is `PENDING`** (external developer feedback has not been collected); and **Step 10 is `PENDING`** (public remote repository push and v0.1.0 release tag do not exist).
+> As of **2026-11-28**, the local deliverables are complete and the public MIT repository is live. **Step 4 is `DONE`** (public repo pushed at `886e502`); **Step 6 is `PARTIAL`** (fixtures, answer key, prompt, and rubric exist, but paired trials and scores do not); **Step 7 is `PARTIAL`** (the initial remote Actions run succeeded, and the workflow is being refreshed from Node.js 20 action tags to current Node.js 24 action releases before final verification); **Step 8 is `PENDING`** (runtime hosts are not verified); **Step 9 is `PENDING`** (external developer feedback has not been collected); and **Step 10 is `PENDING`** (the `v0.1.0` release is not tagged).
 
 ---
 
@@ -17,10 +17,10 @@ This document tracks the execution status of the 10-step launch plan from initia
 | **1** | **Project & User Definition** | `DONE` | Defined target audience (students, solo devs, small teams), inputs (local source files), problem space (BOLA, tenant leaks, hallucination), and strict passive boundaries. Documented in [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md). |
 | **2** | **Differentiate via Reference Study** | `DONE` | Analyzed four reference repositories (`anthropics/skills`, `github/awesome-copilot`, `cloudflare/security-audit-skill`, `mattpocock/skills`). Established our local-source, passive-only, epistemic discipline angle in [`REFERENCE_STUDY.md`](REFERENCE_STUDY.md). |
 | **3** | **Define MVP & Success Criteria** | `DONE` | Established four core workflows, YAML frontmatter subset, zero-dependency validation script, and explicit non-guarantees (not SAST, not a vulnerability guarantee, no external privacy guarantee) in [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md). |
-| **4** | **Repository Structure, MIT License & Public Pre-Release Repo** | `PARTIAL` | Created clean repository layout (`skills/`, `evals/`, `scripts/`, `tests/`, `docs/`, `.github/`), `LICENSE` (MIT), `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, and local Git commits. Marked `PARTIAL` because creating the public GitHub repository and pushing the local branch require user confirmation and have not yet occurred; local layout, license, and commits alone do not satisfy Step 4. |
+| **4** | **Repository Structure, MIT License & Public Pre-Release Repo** | `DONE` | Created the project structure and MIT license, then published [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills). Remote `main` matches local commit `886e502`. |
 | **5** | **Author & Review Four Skills** | `DONE` | Authored four modular `SKILL.md` files conforming to the Agent Skills Specification: `api-threat-model`, `authorization-review`, `security-test-planner`, and `evidence-based-findings`. |
 | **6** | **Synthetic Evaluation Fixtures & Trials** | `PARTIAL` | Created three isolated synthetic fixtures (`tenant-unscoped`, `tenant-scoped`, `external-policy`), ground truth answer key, offline task prompt template, and 6-dimension rubric. Marked `PARTIAL` because fixtures, answer key, prompt, and rubric exist, but no baseline-vs-skill-assisted agent trials or empirical scores exist yet. |
-| **7** | **Validator & Automated CI** | `PARTIAL` | Zero-dependency validator (`scripts/validate_skills.py`) validates all 4 skills. Unit test suite passes 27/27 tests (`tests/test_validate_skills.py`). GitHub Actions workflow (`.github/workflows/validate.yml`) exists locally, but remote CI has not yet run because the remote repository does not yet exist. |
+| **7** | **Validator & Automated CI** | `PARTIAL` | Local validator and 27 unit tests pass. [GitHub Actions run `46198395950`](https://github.com/divyesh01/secure-review-skills/actions/runs/46198395950) on commit `886e502` succeeded; a Node.js 20 deprecation warning prompted updating `actions/checkout` and `actions/setup-python` to v7, so the refreshed workflow still needs a remote run. |
 | **8** | **Test in Two Agent Hosts** | `PENDING` | Local format validator passes, but runtime tests halted due to environment blockers (Codex CLI sandbox provisioning failure; Claude Code unauthenticated state; Copilot CLI not installed). Runtime status remains `NOT VERIFIED` across all hosts. |
 | **9** | **Gather Developer Feedback & Revise** | `PENDING` | Created standardized feedback template in [`FEEDBACK_TEMPLATE.md`](FEEDBACK_TEMPLATE.md). No external user or community feedback has been gathered yet. Revisions pending tester submissions. |
 | **10** | **Publish Official v0.1.0 Release** | `PENDING` | Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until prior release gates (Steps 4, 6, 7, 8, and 9) are fully satisfied. |
@@ -36,8 +36,8 @@ All conceptual, architectural, and procedural skill deliverables are fully imple
 - **Step 3 (MVP & Success Criteria)**: Defined core workflows, validator constraints, and explicit non-guarantees in [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md).
 - **Step 5 (Author Four Skills)**: Authored four modular `SKILL.md` workflows conforming to the Agent Skills Specification (`api-threat-model`, `authorization-review`, `security-test-planner`, and `evidence-based-findings`).
 
-### Step 4: Repository Structure, MIT License & Public Pre-Release Repo (`PARTIAL`)
-Clean repository layout (`skills/`, `evals/`, `scripts/`, `tests/`, `docs/`, `.github/`), MIT license (`LICENSE`), contribution/security guidelines, changelog, and local git commit (`f608cc8`) are complete. However, Step 4 explicitly calls for creating a public GitHub repository and pushing the initial commit. Because public repository creation and push require explicit user confirmation and have not yet occurred, Step 4 remains `PARTIAL` (local layout, license, and commits alone do not satisfy it).
+### Step 4: Repository Structure, MIT License & Public Pre-Release Repo (`DONE`)
+The local layout, MIT license, contribution/security guidance, and changelog are in place. The public repository [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills) is created, and remote `main` matches the local commit `886e502`.
 
 ### Step 6: Synthetic Evaluation Fixtures & Agent Trials (`PARTIAL`)
 The evaluation infrastructure is complete under `evals/`:
@@ -50,9 +50,9 @@ The evaluation infrastructure is complete under `evals/`:
 - **Local Components**:
   - `python scripts/validate_skills.py` verifies all skill directories, frontmatter headers, and local relative markdown links.
   - `python -m unittest discover -s tests -v` executes 27 unit tests covering edge cases, link resolution, and frontmatter validation with 100% pass rate.
-  - Least-privilege GitHub Actions workflow configured in `.github/workflows/validate.yml`.
+  - Least-privilege GitHub Actions workflow configured in `.github/workflows/validate.yml`; action refs have been updated to v7 after the first run's Node.js 20 deprecation warning.
 - **Pending Deliverable**:
-  - **Remote CI Run**: Remote CI has not yet run. It cannot execute until Step 4 creates and pushes the public pre-release repository to GitHub.
+  - **Final Remote CI Run**: Initial run `46198395950` on commit `886e502` succeeded, with both validation steps passing. Verify the refreshed v7 action refs on the next push before marking Step 7 done.
 
 ### Step 8: Multi-Host Runtime Smoke Tests (`PENDING`)
 Runtime smoke tests attempted on 2026-11-28 were halted by external environment blockers:
@@ -66,18 +66,18 @@ Runtime smoke tests attempted on 2026-11-28 were halted by external environment 
 - No external testers have yet run evaluations or submitted reviews. Feedback collection is pending public pre-release distribution. Step 9 requires gathering tester feedback before the v0.1 release.
 
 ### Step 10: Official v0.1.0 Tag & Release (`PENDING`)
-- Local commit `f608cc8` exists.
+- The public repository and pushed `main` branch exist.
 - Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until all prior release gates (Steps 4, 6, 7, 8, and 9) are fully satisfied.
 
 ---
 
 ## Feasible Launch Sequence & Release Gates for v0.1.0
 
-To ensure a feasible and consistent progression, the release gates follow an executable dependency order: Step 4 creates and pushes the public pre-release repository following user confirmation; Step 7 runs remote CI; Step 8 verifies runtime compatibility in two assistant hosts; Step 6 runs paired baseline-versus-skill trials on the synthetic fixtures in a verified host; Step 9 gathers external tester feedback; and Step 10 tags and publishes `v0.1.0`. Remote CI is not required or expected to pass before the remote repository exists.
+To ensure a feasible and consistent progression, the release gates follow an executable dependency order: Step 4 publishes the pre-release repository; Step 7 runs remote CI; Step 8 verifies runtime compatibility in two assistant hosts; Step 6 runs paired baseline-versus-skill trials on the synthetic fixtures in a verified host; Step 9 gathers external tester feedback; and Step 10 tags and publishes `v0.1.0`. Remote CI is not required or expected to pass before the remote repository exists.
 
 ```mermaid
 flowchart LR
-    S4["Step 4: Public Pre-Release Repo<br>(Create & push after user confirmation)"] --> S7["Step 7: Remote CI Run<br>(GitHub Actions green on GitHub)"]
+    S4["Step 4: Public Pre-Release Repo<br>(Created and pushed)"] --> S7["Step 7: Remote CI Run<br>(GitHub Actions green on GitHub)"]
     S7 --> S8["Step 8: Multi-Host Verification<br>(Runtime verified in 2 hosts)"]
     S8 --> S6["Step 6: Paired Evaluation Trials<br>(Baseline vs skill-assisted)"]
     S6 --> S9["Step 9: Tester Feedback<br>(Gather community feedback)"]
@@ -85,14 +85,14 @@ flowchart LR
 ```
 
 ### Gate 1: Public Pre-Release Repository Creation & Push (Step 4)
-- [ ] Obtain explicit user confirmation to create a public GitHub repository.
-- [ ] Create the public GitHub repository and push the current local `main` branch.
-- [ ] Mark Step 4 complete upon successful initial push to the remote repository.
+- [x] Create the public repository [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills).
+- [x] Push `main`; remote `refs/heads/main` equals local commit `886e502`.
+- [x] Mark Step 4 complete after verifying the public repo and remote head.
 
 ### Gate 2: Remote CI Verification (Step 7)
-- [ ] Remote repository exists (unlocked by Gate 1).
-- [ ] Trigger `.github/workflows/validate.yml` on GitHub Actions infrastructure.
-- [ ] Verify that remote CI runs to completion and passes all 27 unit tests and `validate_skills.py` on remote GitHub runners.
+- [x] Remote repository exists (Gate 1 complete).
+- [x] [Initial run `46198395950`](https://github.com/divyesh01/secure-review-skills/actions/runs/46198395950) triggered by commit `886e502` completed successfully; the `validate` job passed both the skill validator and unit-test steps.
+- [ ] Verify the refreshed v7 action refs after the next push, then mark Step 7 complete.
 
 ### Gate 3: Multi-Host Runtime Verification (Step 8)
 - [ ] Resolve local environment/auth blockers for at least two target hosts (e.g., authenticated Claude Code session and functional Codex runtime environment).

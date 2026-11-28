@@ -41,7 +41,7 @@ To install, copy complete individual folders from the `skills/` directory into y
 
 ### Install with GitHub CLI
 
-After this repository is public, an individual skill can be installed with the GitHub CLI:
+The `gh skill` command is in public preview and requires GitHub CLI 2.90.0 or later. Install an individual skill with:
 
 ```bash
 gh skill install divyesh01/secure-review-skills authorization-review --agent codex --scope project
