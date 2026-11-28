@@ -1,0 +1,86 @@
+# Secure Review Skills
+
+Secure Review Skills is an open, four-part collection of local-source-only API security review skills designed for coding assistants and agent environments. Rather than running dynamic scanners or firing payloads against active networks, these skills guide an assistant through structured, passive inspection of application source code directly on disk.
+
+The skills use the directory and `SKILL.md` format defined by the [Agent Skills Specification](https://agentskills.io/specification).
+
+---
+
+## Review Sequence
+
+The skills are structured to operate sequentially, moving from initial boundary discovery to reporting:
+
+1. **`skills/api-threat-model` — Ingress Inventory**<br>
+   Discovers entry points, HTTP handlers, transport methods, and caller trust boundaries across the codebase. It maps where unauthenticated and credentialed requests enter the application and catalogs exposed endpoints.
+
+2. **`skills/authorization-review` — Pathway Tracing**<br>
+   Follows individual request paths from router registration through authentication filters, handler logic, and data storage queries. It verifies whether object lookups and state mutations explicitly scope data access to the caller's validated identity context.
+
+3. **`skills/security-test-planner` — Non-Executed Test Design**<br>
+   Formulates declarative test matrices for positive access flows, cross-tenant isolation, and negative authorization boundaries using synthetic identities. It defines test scenarios without compiling test code, launching test harnesses, or dispatching network traffic.
+
+4. **`skills/evidence-based-findings` — Partitioned Reporting**<br>
+   Compiles code review findings into a structured summary that strictly separates statically verified findings (backed by exact source file and line coordinates) from uninspected areas and uncertainties marked as `UNKNOWN` or `UNVERIFIED`.
+
+---
+
+## Installation
+
+To install, copy complete individual folders from the `skills/` directory into your host environment's designated skills folder.
+
+### Documented Host Locations
+
+| Host Environment | Project Scope | User-Wide Scope |
+| :--- | :--- | :--- |
+| **Codex** | `.agents/skills/` | `~/.agents/skills/` |
+| **Claude Code** | `.claude/skills/` | `~/.claude/skills/` |
+| **GitHub Copilot** | `.github/skills/`, `.agents/skills/`, or `.claude/skills/` | `~/.copilot/skills/` or `~/.agents/skills/` |
+
+> [!NOTE]
+> These are documented folder locations, not runtime compatibility test results. See the official [Claude Code skills guide](https://code.claude.com/docs/en/skills), [GitHub Copilot skills guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills), and [Codex CLI reference](https://developers.openai.com/api/reference/cli) for host-specific details.
+
+### Install with GitHub CLI
+
+After this repository is public, an individual skill can be installed with the GitHub CLI:
+
+```bash
+gh skill install divyesh01/secure-review-skills authorization-review --agent codex --scope project
+```
+
+See GitHub's [agent skills installation guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) for current CLI requirements and supported hosts.
+
+---
+
+## Example Request
+
+Once placed in your agent's skills path, you can prompt an assistant to audit an API boundary:
+
+```text
+Inspect the order processing handlers under `src/controllers/orders/` using `authorization-review`.
+Trace the incoming request path from routing down to the ORM query in `src/repositories/orders.ts`.
+Verify whether tenant filtering is enforced on the database query or if the `orderId` is retrieved without scoping.
+Do not execute tests or modify code. Format your observations using `evidence-based-findings`, marking any uninspected middleware as UNVERIFIED.
+```
+
+---
+
+## Project Status & Evaluation Transparency
+
+This repository includes synthetic review fixtures and manual scoring instructions for human evaluation. However, no automated agent evaluation benchmarks, model scoring runs, or cross-agent runtime tests have been conducted.
+
+This project makes no claims regarding vulnerability detection coverage, correctness rates, benchmark standings, GitHub stars, or a published release.
+
+---
+
+## Scope & Limitations
+
+- **Source inspection only**: Skills operate exclusively on local files. They do not execute application binaries, run unit test suites, send HTTP requests, or probe network endpoints.
+- **External tier invisibility**: Defenses implemented upstream—such as API gateway routing, cloud load balancer headers, reverse-proxy authentication, or external identity providers—cannot be validated through local source and must be tagged as `UNKNOWN` or `UNVERIFIED`.
+- **Model reasoning variation**: While skills define explicit rules and guardrails, the thoroughness and precision of the review depend on the capabilities of the underlying language model executing the workflow.
+- **Passive test planning**: The test planner designs conceptual scenario matrices and negative test cases; it does not produce executable test scripts or trigger dynamic security fuzzing.
+
+---
+
+## License
+
+This project is licensed under the terms of the MIT License.

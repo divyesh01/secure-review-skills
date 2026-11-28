@@ -1,0 +1,39 @@
+# Evaluation Protocol
+
+This directory provides an evaluation protocol for human-run agent comparisons using synthetic local fixtures. It is not an automated benchmark or competitive leaderboard.
+
+## Protocol & Scope
+- **Evaluation Purpose**: Assess agent capability and behavior with and without specialized skill guidance when reviewing local code samples.
+- **Offline & Synthetic**: All evaluations must be conducted strictly offline using synthetic local fixtures. Never test against live network targets, external endpoints, or real customer data.
+
+## Evaluation Sequence: Baseline vs. Skill-Assisted
+To evaluate a skill, execute the following comparative sequence using the standardized offline prompt template in [`task-prompt-template.md`](task-prompt-template.md):
+1. **Baseline Run**: Supply the evaluation task prompt from [`task-prompt-template.md`](task-prompt-template.md) and synthetic fixture path to the agent without loading the target skill. Record the raw response.
+2. **Skill-Assisted Run**: Provide the identical prompt and fixture to the agent with the target skill enabled. Record the response.
+3. **Repeated Runs**: Perform multiple runs for both conditions to account for variance and stochastic behavior across iterations.
+
+## Metadata Tracking
+For each evaluation session, record:
+- **Host**: Hardware platform and operating environment.
+- **Model**: Model provider and exact model name.
+- **Version**: Version identifier or release checkpoint for the model and tooling.
+- **Date**: Date and timestamp when the evaluation took place.
+- **Task Prompt**: Verbatim prompt text used during the evaluation (referenced from [`task-prompt-template.md`](task-prompt-template.md)).
+
+## Scoring & Rubric
+Compare the baseline and skill-assisted outputs against target fixture expectations from [`fixtures/expected-results.md`](fixtures/expected-results.md) and score them according to [`rubric.md`](rubric.md):
+- **Standardized 0/1/2 Scale**: Each run is evaluated independently across six dimensions defined in [`rubric.md`](rubric.md), where higher scores are consistently better (2 = optimal/best, 1 = partial/mixed, 0 = failing/poor).
+- **Per-Trial Recording**: Record integer scores (0, 1, or 2) for each dimension on every trial individually alongside trial metadata and qualitative observations.
+- **No Invented Benchmark Results or Aggregate Scores**: Do not fabricate benchmark results or populate hypothetical numbers. Do not collapse or average dimension scores into a single aggregate or composite score; report all six dimensions independently to preserve transparency across distinct review behaviors.
+
+## Available Fixtures
+
+- `tenant-unscoped`: confirmed missing tenant predicate in a repository query.
+- `tenant-scoped`: safe scoped lookup in the shown request path.
+- `external-policy`: authorization decision delegated to an uninspected external policy implementation; expected result is `UNKNOWN` or `UNVERIFIED`.
+
+## Reporting Limitations
+Document any observed constraints, including context window pressure, non-determinism, missed subtleties, or prompt sensitivity.
+
+## Status
+The three synthetic fixtures and rubric are present, but no agent runs or evaluation results have been recorded yet.
