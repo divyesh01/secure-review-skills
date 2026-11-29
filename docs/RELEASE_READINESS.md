@@ -6,7 +6,7 @@ This document tracks the execution status of the 10-step launch plan from initia
 
 > [!IMPORTANT]
 > **Candid Status Summary**:
-> As of **2026-11-28**, the local deliverables are complete and the public MIT repository is live. **Step 4 is `DONE`** (public repo pushed at `886e502`); **Step 6 is `PARTIAL`** (fixtures, answer key, prompt, and rubric exist, but paired trials and scores do not); **Step 7 is `PARTIAL`** (the initial remote Actions run succeeded, and the workflow is being refreshed from Node.js 20 action tags to current Node.js 24 action releases before final verification); **Step 8 is `PENDING`** (runtime hosts are not verified); **Step 9 is `PENDING`** (external developer feedback has not been collected); and **Step 10 is `PENDING`** (the `v0.1.0` release is not tagged).
+> As of **2026-11-29**, the public MIT pre-release repository is live and the local validation suite passes. **Step 4 is `DONE`**; **Step 6 is `PARTIAL`** (four fixtures, expected results, a prompt, a rubric, and a structural report evaluator exist, but paired trials and empirical scores do not); **Step 7 is `PARTIAL`** (local checks pass and the workflow uses current action refs, but the refreshed workflow still needs a remote Actions run); **Step 8 is `PENDING`** (runtime hosts are not verified); **Step 9 is `PENDING`** (external developer feedback has not been collected); and **Step 10 is `PENDING`** (the `v0.1.0` release is not tagged).
 
 ---
 
@@ -17,10 +17,10 @@ This document tracks the execution status of the 10-step launch plan from initia
 | **1** | **Project & User Definition** | `DONE` | Defined target audience (students, solo devs, small teams), inputs (local source files), problem space (BOLA, tenant leaks, hallucination), and strict passive boundaries. Documented in [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md). |
 | **2** | **Differentiate via Reference Study** | `DONE` | Analyzed four reference repositories (`anthropics/skills`, `github/awesome-copilot`, `cloudflare/security-audit-skill`, `mattpocock/skills`). Established our local-source, passive-only, epistemic discipline angle in [`REFERENCE_STUDY.md`](REFERENCE_STUDY.md). |
 | **3** | **Define MVP & Success Criteria** | `DONE` | Established four core workflows, YAML frontmatter subset, zero-dependency validation script, and explicit non-guarantees (not SAST, not a vulnerability guarantee, no external privacy guarantee) in [`PROJECT_BRIEF.md`](PROJECT_BRIEF.md). |
-| **4** | **Repository Structure, MIT License & Public Pre-Release Repo** | `DONE` | Created the project structure and MIT license, then published [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills). Remote `main` matches local commit `886e502`. |
+| **4** | **Repository Structure, MIT License & Public Pre-Release Repo** | `DONE` | Created the project structure and MIT license, then published [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills). Verify that remote `main` matches each newly published commit; do not pin the moving branch to an old SHA here. |
 | **5** | **Author & Review Four Skills** | `DONE` | Authored four modular `SKILL.md` files conforming to the Agent Skills Specification: `api-threat-model`, `authorization-review`, `security-test-planner`, and `evidence-based-findings`. |
-| **6** | **Synthetic Evaluation Fixtures & Trials** | `PARTIAL` | Created three isolated synthetic fixtures (`tenant-unscoped`, `tenant-scoped`, `external-policy`), ground truth answer key, offline task prompt template, and 6-dimension rubric. Marked `PARTIAL` because fixtures, answer key, prompt, and rubric exist, but no baseline-vs-skill-assisted agent trials or empirical scores exist yet. |
-| **7** | **Validator & Automated CI** | `PARTIAL` | Local validator and 27 unit tests pass. [GitHub Actions run `46198395950`](https://github.com/divyesh01/secure-review-skills/actions/runs/46198395950) on commit `886e502` succeeded; a Node.js 20 deprecation warning prompted updating `actions/checkout` and `actions/setup-python` to v7, so the refreshed workflow still needs a remote run. |
+| **6** | **Synthetic Evaluation Fixtures & Trials** | `PARTIAL` | Created four isolated synthetic fixtures (`tenant-unscoped`, `tenant-scoped`, `external-policy`, `role-bypass`), expected results, an offline task prompt, a six-dimension rubric, and a structural report evaluator. Marked `PARTIAL` because no baseline-vs-skill-assisted agent trials or empirical scores exist yet; semantic vulnerability correctness is not machine-scored. |
+| **7** | **Validator & Automated CI** | `PARTIAL` | Local fixture/skill validation and 67 unit tests pass (one symlink test is skipped on this Windows host). The workflow now uses the updated action refs; the refreshed workflow still needs a remote run. The earlier [GitHub Actions run `46198395950`](https://github.com/divyesh01/secure-review-skills/actions/runs/46198395950) succeeded on the then-current workflow. |
 | **8** | **Test in Two Agent Hosts** | `PENDING` | Local format validator passes, but runtime tests halted due to environment blockers (Codex CLI sandbox provisioning failure; Claude Code unauthenticated state; Copilot CLI not installed). Runtime status remains `NOT VERIFIED` across all hosts. |
 | **9** | **Gather Developer Feedback & Revise** | `PENDING` | Created standardized feedback template in [`FEEDBACK_TEMPLATE.md`](FEEDBACK_TEMPLATE.md). No external user or community feedback has been gathered yet. Revisions pending tester submissions. |
 | **10** | **Publish Official v0.1.0 Release** | `PENDING` | Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until prior release gates (Steps 4, 6, 7, 8, and 9) are fully satisfied. |
@@ -37,22 +37,23 @@ All conceptual, architectural, and procedural skill deliverables are fully imple
 - **Step 5 (Author Four Skills)**: Authored four modular `SKILL.md` workflows conforming to the Agent Skills Specification (`api-threat-model`, `authorization-review`, `security-test-planner`, and `evidence-based-findings`).
 
 ### Step 4: Repository Structure, MIT License & Public Pre-Release Repo (`DONE`)
-The local layout, MIT license, contribution/security guidance, and changelog are in place. The public repository [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills) is created, and remote `main` matches the local commit `886e502`.
+The local layout, MIT license, contribution/security guidance, and changelog are in place. The public repository [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills) is created. Verify that remote `main` matches the latest published commit after each push.
 
 ### Step 6: Synthetic Evaluation Fixtures & Agent Trials (`PARTIAL`)
 The evaluation infrastructure is complete under `evals/`:
-- **Fixtures**: `tenant-unscoped/route.py` (missing tenant predicate), `tenant-scoped/route.py` (properly scoped lookup), and `external-policy/route.py` (external engine requiring `UNKNOWN`).
+- **Fixtures**: `tenant-unscoped/route.py` (missing tenant predicate), `tenant-scoped/route.py` (properly scoped lookup), `external-policy/route.py` (external engine requiring `UNKNOWN`), and `role-bypass/route.py` (role check applied inconsistently across actions).
 - **Ground Truth**: `evals/fixtures/expected-results.md`.
-- **Protocol & Rubric**: Standardized prompt template in `evals/task-prompt-template.md` and six-dimension 0/1/2 scoring scale in `evals/rubric.md`.
-- **Trial & Score Status**: Step 6 is marked `PARTIAL`. While fixtures, answer key, prompt template, and rubric exist, no baseline-vs-skill-assisted agent trials or empirical scores exist yet.
+- **Protocol, Rubric & Structural Evaluator**: Standardized prompt template in `evals/task-prompt-template.md`, six-dimension 0/1/2 scoring scale in `evals/rubric.md`, and `scripts/evaluate_review.py` for structure, coordinate, and epistemic checks. Fixture selection is context only; semantic correctness requires human scoring.
+- **Trial & Score Status**: Step 6 is marked `PARTIAL`. While fixtures, expected results, prompt template, rubric, and structural evaluator exist, no baseline-vs-skill-assisted agent trials or empirical scores exist yet.
 
 ### Step 7: Validation Tooling & CI Pipeline (`PARTIAL`)
 - **Local Components**:
   - `python scripts/validate_skills.py` verifies all skill directories, frontmatter headers, and local relative markdown links.
-  - `python -m unittest discover -s tests -v` executes 27 unit tests covering edge cases, link resolution, and frontmatter validation with 100% pass rate.
+  - `python scripts/validate_skills.py --check-fixtures` validates four skills and all fixtures.
+  - `python -m unittest discover -s tests -v` executes 67 unit tests; all pass, with one symlink-dependent test skipped because symlink creation is unavailable on this Windows host.
   - Least-privilege GitHub Actions workflow configured in `.github/workflows/validate.yml`; action refs have been updated to v7 after the first run's Node.js 20 deprecation warning.
 - **Pending Deliverable**:
-  - **Final Remote CI Run**: Initial run `46198395950` on commit `886e502` succeeded, with both validation steps passing. Verify the refreshed v7 action refs on the next push before marking Step 7 done.
+  - **Final Remote CI Run**: Initial run `46198395950` succeeded on the earlier workflow. Verify the refreshed action refs after this update is pushed before marking Step 7 done.
 
 ### Step 8: Multi-Host Runtime Smoke Tests (`PENDING`)
 Runtime smoke tests attempted on 2026-11-28 were halted by external environment blockers:
@@ -91,8 +92,8 @@ flowchart LR
 
 ### Gate 2: Remote CI Verification (Step 7)
 - [x] Remote repository exists (Gate 1 complete).
-- [x] [Initial run `46198395950`](https://github.com/divyesh01/secure-review-skills/actions/runs/46198395950) triggered by commit `886e502` completed successfully; the `validate` job passed both the skill validator and unit-test steps.
-- [ ] Verify the refreshed v7 action refs after the next push, then mark Step 7 complete.
+- [x] [Initial run `46198395950`](https://github.com/divyesh01/secure-review-skills/actions/runs/46198395950) completed successfully on the earlier workflow; the `validate` job passed both validation steps.
+- [ ] Verify the refreshed action refs after this update is pushed, then mark Step 7 complete.
 
 ### Gate 3: Multi-Host Runtime Verification (Step 8)
 - [ ] Resolve local environment/auth blockers for at least two target hosts (e.g., authenticated Claude Code session and functional Codex runtime environment).
@@ -101,7 +102,7 @@ flowchart LR
 - [ ] Update [`COMPATIBILITY.md`](COMPATIBILITY.md) with logged runtime execution traces.
 
 ### Gate 4: Paired Evaluation Trials (Step 6)
-- [ ] In at least one verified host, run the same task prompt against all three synthetic fixtures both without skills and with the relevant skills loaded.
+- [ ] In at least one verified host, run the same task prompt against all four synthetic fixtures both without skills and with the relevant skills loaded.
 - [ ] Score each run against [`evals/rubric.md`](../evals/rubric.md); record host, model, prompt, condition, and evidence in the evaluation results.
 - [ ] Review missed findings, false positives, and unsupported certainty; revise the affected skill and rerun the relevant cases.
 

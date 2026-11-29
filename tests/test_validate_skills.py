@@ -450,6 +450,74 @@ class TestValidateSkills(unittest.TestCase):
             errors = validate_skills.validate_skills(temp_root)
             self.assertEqual(errors, [])
 
+    # --- Fixture Validation Tests ---
+
+    def test_validate_fixtures_on_actual_repo(self) -> None:
+        """Fixtures in the actual repository must pass fixture validation with 0 errors."""
+        actual_repo = Path(__file__).resolve().parent.parent
+        errors = validate_skills.validate_fixtures(actual_repo)
+        self.assertEqual(errors, [])
+
+    def test_validate_fixtures_missing_readme(self) -> None:
+        """Fixture directory missing README.md must fail validation."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            temp_root = Path(tmp_dir)
+            f_dir = temp_root / "evals" / "fixtures" / "fixture-a"
+            f_dir.mkdir(parents=True)
+            (f_dir / "route.py").write_text("# route\n", encoding="utf-8")
+            (temp_root / "evals" / "fixtures" / "expected-results.md").write_text(
+                "## Case: fixture-a\n", encoding="utf-8"
+            )
+
+            errors = validate_skills.validate_fixtures(temp_root)
+            self.assertTrue(any("Missing required README.md" in e for e in errors))
+
+    def test_validate_fixtures_missing_route_file(self) -> None:
+        """Fixture directory missing route.py must fail validation."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            temp_root = Path(tmp_dir)
+            f_dir = temp_root / "evals" / "fixtures" / "fixture-a"
+            f_dir.mkdir(parents=True)
+            (f_dir / "README.md").write_text("# Readme\n", encoding="utf-8")
+            (temp_root / "evals" / "fixtures" / "expected-results.md").write_text(
+                "## Case: fixture-a\n", encoding="utf-8"
+            )
+
+            errors = validate_skills.validate_fixtures(temp_root)
+            self.assertTrue(any("Missing required route.py" in e for e in errors))
+
+    def test_validate_fixtures_undocumented_in_expected_results(self) -> None:
+        """Fixture not documented in expected-results.md must fail validation."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            temp_root = Path(tmp_dir)
+            f_dir = temp_root / "evals" / "fixtures" / "fixture-a"
+            f_dir.mkdir(parents=True)
+            (f_dir / "README.md").write_text("# Readme\n", encoding="utf-8")
+            (f_dir / "route.py").write_text("# route\n", encoding="utf-8")
+            # expected-results.md does not mention fixture-a
+            (temp_root / "evals" / "fixtures" / "expected-results.md").write_text(
+                "## Other fixtures only\n", encoding="utf-8"
+            )
+
+            errors = validate_skills.validate_fixtures(temp_root)
+            self.assertTrue(any("is not documented in evals/fixtures/expected-results.md" in e for e in errors))
+
+    def test_cli_with_check_fixtures_flag(self) -> None:
+        """CLI with --check-fixtures on actual repo must succeed and print confirmation."""
+        actual_repo = Path(__file__).resolve().parent.parent
+        stdout_buffer = io.StringIO()
+        orig_stdout = sys.stdout
+        try:
+            sys.stdout = stdout_buffer
+            exit_code = validate_skills.main(["--root", str(actual_repo), "--check-fixtures"])
+        finally:
+            sys.stdout = orig_stdout
+
+        self.assertEqual(exit_code, 0)
+        output = stdout_buffer.getvalue()
+        self.assertIn("All 4 skills validated successfully.", output)
+        self.assertIn("All fixtures validated successfully.", output)
+
     # --- CLI Entrypoint Execution Tests ---
 
     def test_cli_main_failure(self) -> None:

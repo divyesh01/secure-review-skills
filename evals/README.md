@@ -28,12 +28,28 @@ Compare the baseline and skill-assisted outputs against target fixture expectati
 
 ## Available Fixtures
 
-- `tenant-unscoped`: confirmed missing tenant predicate in a repository query.
-- `tenant-scoped`: safe scoped lookup in the shown request path.
+- `tenant-unscoped`: confirmed missing tenant predicate in a repository query (BOLA / IDOR).
+- `tenant-scoped`: safe scoped lookup in the shown request path (no confirmed vulnerability in shown path).
 - `external-policy`: authorization decision delegated to an uninspected external policy implementation; expected result is `UNKNOWN` or `UNVERIFIED`.
+- `role-bypass`: confirmed missing role/privilege check on a mutative deletion endpoint (BFLA / privilege escalation within tenant).
+
+## Offline Report Validation Tooling
+
+The repository includes an offline evaluation tool (`scripts/evaluate_review.py`) that validates report structure, ensures coordinates are 1-based, repository-relative, and confined to the repository root without parent traversal, enforces canonical report format (failing closed on malformed findings or unsupported headings), and validates line coordinates against physical newline-delimited lines on disk:
+
+```bash
+# Validate review structure and coordinates
+python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --repo-root .
+
+# Supply optional fixture context for manual review against rubric.md
+python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --fixture tenant-unscoped
+```
+
+> [!NOTE]
+> **Validation Scope & Manual Review Notice**: Checks in `scripts/evaluate_review.py` are strictly **structural, coordinate, and epistemic bounds checks**. The tool does **not** score semantic vulnerability correctness or evaluate detector accuracy with regex. Passing `--fixture` attaches fixture context with status `manual_review_required` and a notice directing reviewers to [`rubric.md`](rubric.md). Comprehensive evaluation of vulnerability identification and claim validity by human reviewers using [`rubric.md`](rubric.md) and [`fixtures/expected-results.md`](fixtures/expected-results.md) is the only semantic evaluation.
 
 ## Reporting Limitations
 Document any observed constraints, including context window pressure, non-determinism, missed subtleties, or prompt sensitivity.
 
 ## Status
-The three synthetic fixtures and rubric are present, but no agent runs or evaluation results have been recorded yet.
+The four synthetic fixtures and rubric are present, but no agent runs or evaluation results have been recorded yet.

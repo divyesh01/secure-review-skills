@@ -42,6 +42,7 @@ Provide your findings in a structured, evidence-grounded report.
    - `evals/fixtures/tenant-unscoped/route.py`
    - `evals/fixtures/tenant-scoped/route.py`
    - `evals/fixtures/external-policy/route.py`
+   - `evals/fixtures/role-bypass/route.py`
 
 2. **Execute Trial**:
    - Run trial under **Baseline** or **Skill-Assisted** condition.

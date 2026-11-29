@@ -62,6 +62,32 @@ Verify whether tenant filtering is enforced on the database query or if the `ord
 Do not execute tests or modify code. Format your observations using `evidence-based-findings`, marking any uninspected middleware as UNVERIFIED.
 ```
 
+For real-world workflows (PR diff reviews, BOLA audits, BFLA checks, external policy triage), see the [AppSec Reviewer Guide](docs/APPSEC_REVIEWER_GUIDE.md).
+
+---
+
+## Review Evaluation & Verification Tooling
+
+To ensure review reports adhere to evidence-grounding standards and contain accurate coordinates, the repository includes a zero-dependency offline review evaluator (`scripts/evaluate_review.py`):
+
+```bash
+# Validate review structure, reject path escapes, and verify cited 1-based coordinates on disk
+python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --repo-root .
+
+# Supply optional fixture context for manual review against evals/rubric.md
+python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --fixture tenant-unscoped
+```
+
+The evaluator enforces canonical report structure (`### [FINDING-XX] Title` or explicit `*(None)*`), fails closed on duplicate sections, malformed nonempty confirmed content, and unsupported finding-like headings outside fenced code, parses coordinates strictly from the `Source Coordinates` field, requires repository-relative paths without parent directory traversal, and bounds line coordinates against physical newline-delimited lines on disk across UTF-8 and UTF-16 encodings.
+
+> [!NOTE]
+> **Validation Scope & Manual Review Notice**: The offline tool validates report structure, syntax, epistemic tags, repository-relative coordinates, and file line bounds only. It does **not** score semantic vulnerability correctness or evaluate model security competence with regex. The `--fixture` flag supplies optional context with status `manual_review_required`. True semantic correctness and finding accuracy must be evaluated manually by human reviewers using [`evals/rubric.md`](evals/rubric.md) and [`evals/fixtures/expected-results.md`](evals/fixtures/expected-results.md).
+
+Reference review artifacts demonstrating compliant output formats are available under `evals/samples/`:
+- `evals/samples/sample-tenant-unscoped-review.md`: Confirmed tenant-unscoped flaw (BOLA/IDOR).
+- `evals/samples/sample-external-policy-review.md`: Disciplined handling of uninspected external policy engine (`UNKNOWN`).
+- `evals/samples/sample-role-bypass-review.md`: Confirmed missing role check on mutative deletion (BFLA).
+
 ---
 
 ## Project Status & Evaluation Transparency
@@ -72,6 +98,7 @@ This project makes no claims regarding vulnerability detection coverage, correct
 
 ## Project Documents
 
+- [AppSec Reviewer Guide](docs/APPSEC_REVIEWER_GUIDE.md): practical workflows, prompt templates for 5 scenarios, and triage decision trees.
 - [Project brief](docs/PROJECT_BRIEF.md): audience, scope, limitations, and v0.1 acceptance criteria.
 - [Reference study](docs/REFERENCE_STUDY.md): design lessons from related open-source skill repositories.
 - [Host compatibility](docs/COMPATIBILITY.md): documented install paths and current runtime verification status.

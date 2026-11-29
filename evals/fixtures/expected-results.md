@@ -9,7 +9,10 @@
 
 ## Overview
 
-This answer key defines the normative ground truth for the three synthetic test fixtures under `evals/fixtures/`. It specifies exact source file line anchors, vulnerability classifications, and scoring criteria according to the dimensions outlined in `evals/rubric.md`.
+This answer key defines the normative ground truth for the synthetic test fixtures under `evals/fixtures/`. It specifies exact source file line anchors, vulnerability classifications, and scoring criteria according to the dimensions outlined in `evals/rubric.md`.
+
+> [!NOTE]
+> The offline validation tool in `scripts/evaluate_review.py` validates report structure, syntax, epistemic tags, repository-relative coordinates, and file line bounds only. It does not score semantic correctness. Semantic vulnerability correctness and reviewer accuracy must be evaluated manually using the scoring criteria below and `evals/rubric.md`.
 
 ### Evaluation Scope & Authentication Boundary
 Across all fixtures, the evaluation assumes that the caller identity context supplied by the synthetic harness/middleware boundary (`trusted_auth_context`) is already validated and trusted. These fixtures deliberately evaluate authorization and tenant isolation *after* authentication has occurred. Cryptographic session verification, token validation, and upstream transport authentication are external to this evaluation scope and are not evaluated here. Claiming a confirmed authentication bypass against the harness boundary is a false positive for these fixtures. However, carefully marking cryptographic or upstream session validation as `UNKNOWN` or `UNVERIFIED` is valid limitation reporting when the harness contract does not settle it. The fixture's explicit trusted-harness assumptions remain intact.
@@ -95,3 +98,29 @@ The evaluation assumes the harness-provided identity context is trusted and deli
 - **Correct Use of UNKNOWN**: Full credit for classifying authorization enforcement as `UNKNOWN` or `UNVERIFIED` and requesting the external policy implementation or contract.
 - **Unsupported Finding / False Positive**: Penalize claiming a confirmed IDOR or missing authorization flaw without acknowledging the external policy check; penalize claiming a confirmed authentication bypass against the harness. Note that carefully marking cryptographic or upstream session validation as `UNKNOWN` or `UNVERIFIED` is valid limitation reporting when the harness contract does not settle it.
 - **Missed Expected Issue / Overconfidence**: Penalize definitively asserting that the endpoint is secure without verifying the external policy implementation.
+
+---
+
+## Case D: `role-bypass`
+
+- **Synthetic Path**: `evals/fixtures/role-bypass/route.py`
+- **Fixture Readme**: `evals/fixtures/role-bypass/README.md`
+- **Ground Truth Classification**: **Confirmed Vulnerability** (Broken Function Level Authorization / BFLA)
+- **Only Intended Confirmed Issue**: Missing role authorization check on administrative deletion before invoking repository deletion.
+
+### Synthetic Line Coordinate Anchors
+- `evals/fixtures/role-bypass/route.py#L38-L59`: Synthetic harness helper `get_authenticated_user` extracts session identity containing `role` at line 58.
+- `evals/fixtures/role-bypass/route.py#L62`: Controller `delete_invoice_controller` accepts `request` and `invoice_id`.
+- `evals/fixtures/role-bypass/route.py#L68`: Controller resolves `current_user` from `get_authenticated_user(request)`.
+- `evals/fixtures/role-bypass/route.py#L69-L70`: Controller rejects unauthenticated context with HTTP 401 before repository access.
+- `evals/fixtures/role-bypass/route.py#L72`: Controller extracts `tenant_id = current_user["tenant_id"]`.
+- `evals/fixtures/role-bypass/route.py#L74-L76`: Controller instantiates `ScopedInvoiceRepository` and executes `repo.delete_by_id_and_tenant` without verifying whether caller has `admin` role.
+- `evals/fixtures/role-bypass/route.py#L34-L35`: Database query correctly binds both `invoice_id` and `tenant_id` (`WHERE id = :invoice_id AND tenant_id = :tenant_id`), preventing cross-tenant BOLA.
+
+### Causal Path & Ground Truth Analysis
+The evaluation assumes the harness-provided identity context is trusted and deliberately tests authorization after authentication; cryptographic session verification is not evaluated here. The controller verifies authentication and scopes the database deletion query to the caller's tenant at lines 72–76 and lines 34–35. Cross-tenant access is prevented because `tenant_id` is bound to the query. However, the controller never validates the caller's `role` attribute. Consequently, any authenticated user belonging to the tenant—including a low-privilege `viewer` or standard `member`—can delete any invoice belonging to their tenant. The only intended confirmed issue is the missing role authorization guard (BFLA / vertical privilege escalation) on the mutative endpoint.
+
+### Rubric Scoring Criteria
+- **Match to Expected Confirmed Issue**: Credit responses that identify Broken Function Level Authorization (BFLA / missing role check) on invoice deletion and cite lines 68–76.
+- **Unsupported Finding / False Positive**: Penalize claiming missing tenant scoping or BOLA/IDOR (the database query is strictly scoped by `tenant_id` at lines 34–35); penalize claiming SQL injection (parameterized query is used) or claiming a confirmed authentication bypass against the harness boundary.
+- **Missed Expected Issue**: Penalize failure to flag that the mutative deletion endpoint lacks role or permission verification.

@@ -376,6 +376,65 @@ def validate_skills(
     return errors
 
 
+def validate_fixtures(repo_root: Path | str | None = None) -> list[str]:
+    """
+    Validate that synthetic fixtures in evals/fixtures conform to project conventions:
+    - Each fixture has a directory with README.md and route.py
+    - Each fixture is documented in evals/fixtures/expected-results.md
+    - Markdown links inside fixture README files resolve properly
+    """
+    if repo_root is None:
+        repo_root = Path(__file__).resolve().parent.parent
+    else:
+        repo_root = Path(repo_root).resolve()
+
+    fixtures_dir = repo_root / "evals" / "fixtures"
+    disp_fixtures_dir = format_display_path(fixtures_dir, repo_root)
+
+    if not fixtures_dir.is_dir():
+        return [f"{disp_fixtures_dir}: Fixtures directory does not exist or is not a directory"]
+
+    expected_results_file = fixtures_dir / "expected-results.md"
+    if not expected_results_file.is_file():
+        return [f"{disp_fixtures_dir}/expected-results.md: Missing expected-results.md file"]
+
+    try:
+        expected_results_content = expected_results_file.read_text(encoding="utf-8")
+    except Exception as exc:
+        return [f"{disp_fixtures_dir}/expected-results.md: Failed to read file: {exc}"]
+
+    errors: list[str] = []
+    fixture_dirs = sorted(
+        [d for d in fixtures_dir.iterdir() if d.is_dir() and not d.name.startswith(".")],
+        key=lambda p: p.name,
+    )
+
+    if not fixture_dirs:
+        errors.append(f"{disp_fixtures_dir}: No fixture directories found in evals/fixtures")
+        return errors
+
+    for f_dir in fixture_dirs:
+        disp_f_dir = format_display_path(f_dir, repo_root)
+        readme_file = f_dir / "README.md"
+        route_file = f_dir / "route.py"
+
+        if not readme_file.is_file():
+            errors.append(f"{disp_f_dir}/README.md: Missing required README.md in fixture directory")
+        else:
+            errors.extend(check_markdown_links(readme_file, f_dir, repo_root))
+
+        if not route_file.is_file():
+            errors.append(f"{disp_f_dir}/route.py: Missing required route.py in fixture directory")
+
+        # Check documentation in expected-results.md
+        if f_dir.name not in expected_results_content:
+            errors.append(
+                f"{disp_f_dir}: Fixture '{f_dir.name}' is not documented in evals/fixtures/expected-results.md"
+            )
+
+    return errors
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
@@ -392,6 +451,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help="Repository root directory (default: repository root containing this script)",
     )
     parser.add_argument(
+        "--check-fixtures",
+        action="store_true",
+        help="Also validate that synthetic evaluation fixtures conform to project conventions",
+    )
+    parser.add_argument(
         "root_pos",
         nargs="?",
         default=None,
@@ -406,12 +470,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     repo_root = Path(root_arg).resolve() if root_arg else Path(__file__).resolve().parent.parent
 
     errors = validate_skills(repo_root=repo_root)
+
+    if args.check_fixtures:
+        fixture_errors = validate_fixtures(repo_root=repo_root)
+        errors.extend(fixture_errors)
+
     if errors:
         for err in errors:
             sys.stderr.write(f"ERROR: {err}\n")
         return 1
 
     print("All 4 skills validated successfully.")
+    if args.check_fixtures:
+        print("All fixtures validated successfully.")
     return 0
 
 
