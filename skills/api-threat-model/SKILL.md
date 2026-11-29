@@ -14,7 +14,7 @@ To preserve system safety and audit integrity, adhere strictly to these constrai
 - **Static Analysis Only**: Inspect source files, framework configurations, and schema definitions directly from disk. Do not run application code, launch local servers, trigger unit tests, or initiate network connections.
 - **No Exploitation or Fuzzing**: Never formulate exploit payloads, verify vulnerabilities against running instances, or simulate threat-actor probing.
 - **Zero File Modifications**: Perform read-only evaluation. Do not refactor, patch, format, or alter repository contents.
-- **Redaction of Discovered Secrets**: When API tokens, private keys, database credentials, or test passwords appear in code or fixtures, never output them in plain text. Replace with `[REDACTED]` or cite only the source file and line coordinates.
+- **Redaction of Discovered Secrets**: When API tokens, private keys, database credentials, or test passwords appear in code or fixtures, never output them in plain text. Replace with `<REDACTED>` or cite only the source file and line coordinates.
 - **Evidence Chain Verification**: Never treat the absence of a control in an incomplete single-file view (such as an isolated handler missing inline checks while routing or middleware reside elsewhere) as proof that an endpoint is unprotected. Trace controls across route registrations, middleware cascades, handler logic, and data-access layers before drawing conclusions. If the entire relevant end-to-end chain is present and traced in a single self-contained file, `UNPROTECTED` can be used; the warning is against drawing conclusions from an incomplete single-file view.
 
 ---

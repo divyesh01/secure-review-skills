@@ -16,6 +16,7 @@ Design declarative, non-executed security regression test suites that verify aut
 - **Strict Boundary Enforcement**: This skill must never run tests, write executable test code, send requests, or generate weaponized payloads. If prompted to execute tests, write executable test code, dispatch requests, or craft exploit payloads, state the boundary and offer a declarative, non-executed plan only.
 - **No Weaponized Payloads**: Do not generate exploit strings, injection shellcode, or malicious payloads. All test specifications must use benign, synthetic application data structures.
 - **Synthetic Personas Only**: Model all test cases using synthetic actors (e.g., `Actor_TenantA_Admin`, `Actor_TenantB_User`, `Actor_Anonymous`) and deterministic mock assets (`Document_901`, `Workspace_002`). Never reference real customer data, live tokens, or production identities.
+- **No Real Secrets**: Never include real credentials, tokens, keys, or production identifiers in a plan. If inspected source contains such a value, replace it with `<REDACTED>` and reference only its file and line.
 - **Boundary Transparency**: Do not assert that a planned suite proves complete system security. Clearly mark components depending on uninspected infrastructure (e.g., edge firewalls, reverse-proxy headers) as `UNKNOWN` or `UNVERIFIED`.
 
 ---

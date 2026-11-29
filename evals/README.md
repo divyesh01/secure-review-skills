@@ -5,12 +5,13 @@ This directory provides an evaluation protocol for human-run agent comparisons u
 ## Protocol & Scope
 - **Evaluation Purpose**: Assess agent capability and behavior with and without specialized skill guidance when reviewing local code samples.
 - **Offline & Synthetic**: All evaluations must be conducted strictly offline using synthetic local fixtures. Never test against live network targets, external endpoints, or real customer data.
+- **Descriptive Results Only**: Treat outcomes from a small number of runs as descriptive observations, not statistical benchmark evidence or a measure of general model performance.
 
 ## Evaluation Sequence: Baseline vs. Skill-Assisted
 To evaluate a skill, execute the following comparative sequence using the standardized offline prompt template in [`task-prompt-template.md`](task-prompt-template.md):
 1. **Baseline Run**: Supply the evaluation task prompt from [`task-prompt-template.md`](task-prompt-template.md) and synthetic fixture path to the agent without loading the target skill. Record the raw response.
 2. **Skill-Assisted Run**: Provide the identical prompt and fixture to the agent with the target skill enabled. Record the response.
-3. **Repeated Runs**: Perform multiple runs for both conditions to account for variance and stochastic behavior across iterations.
+3. **Repeated Runs**: Run each condition at least three times to account for variance and stochastic behavior across iterations. Report the results as descriptive observations, not statistical benchmark evidence.
 
 ## Metadata Tracking
 For each evaluation session, record:

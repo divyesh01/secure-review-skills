@@ -1,6 +1,8 @@
 # Secure Review Skills
 
-Secure Review Skills is an open, four-part collection of local-source-only API security review skills designed for coding assistants and agent environments. Rather than running dynamic scanners or firing payloads against active networks, these skills guide an assistant through structured, passive inspection of application source code directly on disk.
+[![Validate](https://github.com/divyesh01/secure-review-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/divyesh01/secure-review-skills/actions/workflows/validate.yml)
+
+Secure Review Skills is a four-skill pack for reviewing API authorization in local source code with an AI coding assistant. The skills are passive: they read files on disk and do not run the application, execute tests, or send network requests. Each skill is designed to stand alone, and the four can also be chained from ingress discovery to final reporting.
 
 The skills use the directory and `SKILL.md` format defined by the [Agent Skills Specification](https://agentskills.io/specification).
 
@@ -8,7 +10,7 @@ The skills use the directory and `SKILL.md` format defined by the [Agent Skills 
 
 ## Review Sequence
 
-The skills are structured to operate sequentially, moving from initial boundary discovery to reporting:
+Use any skill on its own, or follow this sequence for a complete source review:
 
 1. **`skills/api-threat-model` — Ingress Inventory**<br>
    Discovers entry points, HTTP handlers, transport methods, and caller trust boundaries across the codebase. It maps where unauthenticated and credentialed requests enter the application and catalogs exposed endpoints.
@@ -37,17 +39,23 @@ To install, copy complete individual folders from the `skills/` directory into y
 | **GitHub Copilot** | `.github/skills/`, `.agents/skills/`, or `.claude/skills/` | `~/.copilot/skills/` or `~/.agents/skills/` |
 
 > [!NOTE]
-> These are documented folder locations, not runtime compatibility test results. See the official [Claude Code skills guide](https://code.claude.com/docs/en/skills), [GitHub Copilot skills guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills), and [Codex CLI reference](https://developers.openai.com/api/reference/cli) for host-specific details.
+> These are documented folder locations, not runtime compatibility test results. Runtime compatibility with these hosts remains unverified. See the official [Claude Code skills guide](https://code.claude.com/docs/en/skills), [GitHub Copilot skills guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills), and [Codex CLI reference](https://developers.openai.com/api/reference/cli) for host-specific details.
 
 ### Install with GitHub CLI
 
-The `gh skill` command is in public preview and requires GitHub CLI 2.90.0 or later. Install an individual skill with:
+`gh skill` is in public preview and requires GitHub CLI 2.90.0 or later. GitHub recommends previewing a skill before installing it because published skills are not verified by GitHub. Preview the instructions first:
+
+```bash
+gh skill preview divyesh01/secure-review-skills authorization-review
+```
+
+If the instructions and scope look right, install the skill:
 
 ```bash
 gh skill install divyesh01/secure-review-skills authorization-review --agent codex --scope project
 ```
 
-See GitHub's [agent skills installation guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) for current CLI requirements and supported hosts.
+Review each `SKILL.md` before loading it into an assistant. See GitHub's [agent skills installation guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) for current CLI requirements and supported hosts.
 
 ---
 
@@ -92,9 +100,11 @@ Reference review artifacts demonstrating compliant output formats are available 
 
 ## Project Status & Evaluation Transparency
 
-This repository includes synthetic review fixtures and manual scoring instructions for human evaluation. However, no automated agent evaluation benchmarks, model scoring runs, or cross-agent runtime tests have been conducted.
+This repository is a public pre-release. There is no tagged `v0.1.0` release, and no benchmark results or cross-host runtime compatibility claims are being made. The project includes synthetic review fixtures and manual scoring instructions for human evaluation; automated agent benchmarks, model scoring runs, and cross-host runtime tests have not been conducted.
 
-This project makes no claims regarding vulnerability detection coverage, correctness rates, benchmark standings, GitHub stars, or a published release.
+The optional evaluator and test tooling was run on Python 3.12 and uses only the Python standard library. No lower Python version is claimed as supported without separate evidence.
+
+The project makes no claims about vulnerability detection coverage, correctness rates, or benchmark standings.
 
 ## Project Documents
 

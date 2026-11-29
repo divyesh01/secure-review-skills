@@ -51,6 +51,16 @@ The following table details documented skill folder paths and current empirical 
 
 ---
 
+## Current Tooling Status (2026-11-29)
+
+This section is separate from the dated 2026-11-28 runtime report above and does not change any host compatibility verdict.
+
+- **Validator and unit tests**: The current suite has 32 validator tests and 67 total tests; all pass, with one Windows symlink-dependent test skipped because symlink creation is unavailable on this host.
+- **Remote CI**: [GitHub Actions run `46297191361`](https://github.com/divyesh01/secure-review-skills/actions/runs/46297191361) on commit `0b0306e` passed the validator and unit-test job.
+- **Host runtime status**: Still `NOT VERIFIED` for all hosts, unchanged from the 2026-11-28 report.
+
+---
+
 ## Distinguishing Environment Blockers from Compatibility Failures
 
 To maintain clear engineering honesty, we strictly distinguish between two categories of evaluation outcomes:

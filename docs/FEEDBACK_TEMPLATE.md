@@ -8,7 +8,7 @@ This document provides a standardized, copyable feedback template for testers an
 
 > [!CAUTION]
 > **Use Only Synthetic Fixtures — Never Submit Sensitive Data**:
-> - Evaluate skills **strictly offline** using the provided synthetic fixtures (`evals/fixtures/tenant-unscoped/`, `evals/fixtures/tenant-scoped/`, `evals/fixtures/external-policy/`) or sanitized synthetic code snippets.
+> - Evaluate skills **strictly offline** using the provided synthetic fixtures (`evals/fixtures/tenant-unscoped/`, `evals/fixtures/tenant-scoped/`, `evals/fixtures/external-policy/`, `evals/fixtures/role-bypass/`) or sanitized synthetic code snippets.
 > - **Never** run evaluations against private repositories, production codebases, or proprietary corporate IP.
 > - **Never** include live credentials, API tokens, passwords, private keys, session identifiers, personal data, or confidential code in your report.
 > - All feedback submissions must be safe for public review.
@@ -18,8 +18,8 @@ This document provides a standardized, copyable feedback template for testers an
 ## Instructions for Testers
 
 1. Run an evaluation trial using only the synthetic-fixture procedure in [`evals/README.md`](../evals/README.md) and [`evals/task-prompt-template.md`](../evals/task-prompt-template.md). The fixtures avoid exposing private source code; the AI host may still process submitted prompts according to its own service and account policies.
-2. Compare the output against the ground truth in [`evals/fixtures/expected-results.md`](../evals/fixtures/expected-results.md) and score according to [`evals/rubric.md`](../evals/rubric.md).
-3. Copy the markdown template block below, fill in your observed data, and submit it as a GitHub issue or discussion once the repository is published.
+2. Run each condition at least three times. Compare the output against the ground truth in [`evals/fixtures/expected-results.md`](../evals/fixtures/expected-results.md) and score according to [`evals/rubric.md`](../evals/rubric.md). Treat the results as descriptive observations, not statistical benchmark evidence.
+3. Copy the markdown template block below, fill in your observed data, and submit it as a [GitHub issue](https://github.com/divyesh01/secure-review-skills/issues). This repository uses GitHub Issues only; Discussions are disabled.
 
 ---
 
@@ -29,11 +29,15 @@ This document provides a standardized, copyable feedback template for testers an
 ### 1. Evaluation Run Metadata
 
 - **Date & Time (UTC)**: YYYY-MM-DD HH:MM UTC
-- **Host Environment & Version**: [e.g., Codex CLI 0.171.0-alpha.13.2 / Claude Code 2.1.266 / GitHub Copilot CLI]
+- **Agent CLI & Version**: [e.g., Codex CLI 0.171.0-alpha.13.2 / Claude Code 2.1.266 / GitHub Copilot CLI]
+- **Machine & OS**: [e.g., Windows 11 23H2 x64, macOS 15.1 arm64, Ubuntu 24.04 x64]
 - **Underlying Model Identifier**: [e.g., gpt-4o, claude-3-7-sonnet-20250219]
-- **Target Fixture**: [e.g., evals/fixtures/tenant-unscoped/route.py | tenant-scoped | external-policy | custom synthetic]
+- **Target Fixture**: [e.g., evals/fixtures/tenant-unscoped/route.py | tenant-scoped | external-policy | role-bypass | custom synthetic]
 - **Evaluation Condition**: [ ] Baseline (No skills loaded)  |  [ ] Skill-Assisted (Skills loaded)
+- **Runs for This Condition**: [at least three; list run IDs or timestamps]
 - **Skills Active in Trial**: [e.g., authorization-review, evidence-based-findings]
+
+> Results are descriptive observations from a small number of runs, not statistical benchmark evidence.
 
 ---
 

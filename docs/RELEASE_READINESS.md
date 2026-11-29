@@ -6,7 +6,7 @@ This document tracks the execution status of the 10-step launch plan from initia
 
 > [!IMPORTANT]
 > **Candid Status Summary**:
-> As of **2026-11-29**, the public MIT pre-release repository is live and the local validation suite passes. **Step 4 is `DONE`**; **Step 6 is `PARTIAL`** (four fixtures, expected results, a prompt, a rubric, and a structural report evaluator exist, but paired trials and empirical scores do not); **Step 7 is `PARTIAL`** (local checks pass and the workflow uses current action refs, but the refreshed workflow still needs a remote Actions run); **Step 8 is `PENDING`** (runtime hosts are not verified); **Step 9 is `PENDING`** (external developer feedback has not been collected); and **Step 10 is `PENDING`** (the `v0.1.0` release is not tagged).
+> As of **2026-11-29**, the public MIT pre-release repository is live and the local validation suite passes. **Step 4 is `DONE`**; **Step 6 is `PARTIAL`** (four fixtures, expected results, a prompt, a rubric, and a structural report evaluator exist, but paired trials and empirical scores do not); **Step 7 is `DONE`** (local checks pass and the latest remote Actions run on `main` succeeded); **Step 8 is `PENDING`** (runtime hosts are not verified); **Step 9 is `PENDING`** (external developer feedback has not been collected); and **Step 10 is `PENDING`** (the `v0.1.0` release is not tagged).
 
 ---
 
@@ -20,10 +20,10 @@ This document tracks the execution status of the 10-step launch plan from initia
 | **4** | **Repository Structure, MIT License & Public Pre-Release Repo** | `DONE` | Created the project structure and MIT license, then published [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills). Verify that remote `main` matches each newly published commit; do not pin the moving branch to an old SHA here. |
 | **5** | **Author & Review Four Skills** | `DONE` | Authored four modular `SKILL.md` files conforming to the Agent Skills Specification: `api-threat-model`, `authorization-review`, `security-test-planner`, and `evidence-based-findings`. |
 | **6** | **Synthetic Evaluation Fixtures & Trials** | `PARTIAL` | Created four isolated synthetic fixtures (`tenant-unscoped`, `tenant-scoped`, `external-policy`, `role-bypass`), expected results, an offline task prompt, a six-dimension rubric, and a structural report evaluator. Marked `PARTIAL` because no baseline-vs-skill-assisted agent trials or empirical scores exist yet; semantic vulnerability correctness is not machine-scored. |
-| **7** | **Validator & Automated CI** | `PARTIAL` | Local fixture/skill validation and 67 unit tests pass (one symlink test is skipped on this Windows host). The workflow now uses the updated action refs; the refreshed workflow still needs a remote run. The earlier [GitHub Actions run `46198395950`](https://github.com/divyesh01/secure-review-skills/actions/runs/46198395950) succeeded on the then-current workflow. |
+| **7** | **Validator & Automated CI** | `DONE` | Local fixture/skill validation and 67 unit tests pass (one symlink test is skipped on this Windows host). The refreshed workflow succeeded remotely in [GitHub Actions run `46297191361`](https://github.com/divyesh01/secure-review-skills/actions/runs/46297191361) on commit `0b0306e`. |
 | **8** | **Test in Two Agent Hosts** | `PENDING` | Local format validator passes, but runtime tests halted due to environment blockers (Codex CLI sandbox provisioning failure; Claude Code unauthenticated state; Copilot CLI not installed). Runtime status remains `NOT VERIFIED` across all hosts. |
 | **9** | **Gather Developer Feedback & Revise** | `PENDING` | Created standardized feedback template in [`FEEDBACK_TEMPLATE.md`](FEEDBACK_TEMPLATE.md). No external user or community feedback has been gathered yet. Revisions pending tester submissions. |
-| **10** | **Publish Official v0.1.0 Release** | `PENDING` | Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until prior release gates (Steps 4, 6, 7, 8, and 9) are fully satisfied. |
+| **10** | **Publish Official v0.1.0 Release** | `PENDING` | Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until prior release gates (Steps 6, 8, and 9) are fully satisfied. |
 
 ---
 
@@ -46,14 +46,14 @@ The evaluation infrastructure is complete under `evals/`:
 - **Protocol, Rubric & Structural Evaluator**: Standardized prompt template in `evals/task-prompt-template.md`, six-dimension 0/1/2 scoring scale in `evals/rubric.md`, and `scripts/evaluate_review.py` for structure, coordinate, and epistemic checks. Fixture selection is context only; semantic correctness requires human scoring.
 - **Trial & Score Status**: Step 6 is marked `PARTIAL`. While fixtures, expected results, prompt template, rubric, and structural evaluator exist, no baseline-vs-skill-assisted agent trials or empirical scores exist yet.
 
-### Step 7: Validation Tooling & CI Pipeline (`PARTIAL`)
+### Step 7: Validation Tooling & CI Pipeline (`DONE`)
 - **Local Components**:
   - `python scripts/validate_skills.py` verifies all skill directories, frontmatter headers, and local relative markdown links.
   - `python scripts/validate_skills.py --check-fixtures` validates four skills and all fixtures.
   - `python -m unittest discover -s tests -v` executes 67 unit tests; all pass, with one symlink-dependent test skipped because symlink creation is unavailable on this Windows host.
   - Least-privilege GitHub Actions workflow configured in `.github/workflows/validate.yml`; action refs have been updated to v7 after the first run's Node.js 20 deprecation warning.
-- **Pending Deliverable**:
-  - **Final Remote CI Run**: Initial run `46198395950` succeeded on the earlier workflow. Verify the refreshed action refs after this update is pushed before marking Step 7 done.
+- **Remote CI Verification**:
+  - [GitHub Actions run `46297191361`](https://github.com/divyesh01/secure-review-skills/actions/runs/46297191361) on commit `0b0306e` passed the validator and unit-test job, completing Step 7.
 
 ### Step 8: Multi-Host Runtime Smoke Tests (`PENDING`)
 Runtime smoke tests attempted on 2026-11-28 were halted by external environment blockers:
@@ -64,11 +64,11 @@ Runtime smoke tests attempted on 2026-11-28 were halted by external environment 
 
 ### Step 9: Developer Feedback & Community Review (`PENDING`)
 - A standardized feedback template has been authored in [`FEEDBACK_TEMPLATE.md`](FEEDBACK_TEMPLATE.md).
-- No external testers have yet run evaluations or submitted reviews. Feedback collection is pending public pre-release distribution. Step 9 requires gathering tester feedback before the v0.1 release.
+- No external testers have submitted feedback as of 2026-11-29. Feedback collection is pending tester submissions. Step 9 requires gathering tester feedback before the v0.1 release.
 
 ### Step 10: Official v0.1.0 Tag & Release (`PENDING`)
 - The public repository and pushed `main` branch exist.
-- Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until all prior release gates (Steps 4, 6, 7, 8, and 9) are fully satisfied.
+- Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until all prior release gates (Steps 6, 8, and 9) are fully satisfied.
 
 ---
 
@@ -87,13 +87,13 @@ flowchart LR
 
 ### Gate 1: Public Pre-Release Repository Creation & Push (Step 4)
 - [x] Create the public repository [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills).
-- [x] Push `main`; remote `refs/heads/main` equals local commit `886e502`.
+- [x] Push `main`; verify that remote `refs/heads/main` tracks the latest published commit after each push.
 - [x] Mark Step 4 complete after verifying the public repo and remote head.
 
 ### Gate 2: Remote CI Verification (Step 7)
 - [x] Remote repository exists (Gate 1 complete).
-- [x] [Initial run `46198395950`](https://github.com/divyesh01/secure-review-skills/actions/runs/46198395950) completed successfully on the earlier workflow; the `validate` job passed both validation steps.
-- [ ] Verify the refreshed action refs after this update is pushed, then mark Step 7 complete.
+- [x] [GitHub Actions run `46297191361`](https://github.com/divyesh01/secure-review-skills/actions/runs/46297191361) on commit `0b0306e` passed the validator and unit-test job.
+- [x] Step 7 complete.
 
 ### Gate 3: Multi-Host Runtime Verification (Step 8)
 - [ ] Resolve local environment/auth blockers for at least two target hosts (e.g., authenticated Claude Code session and functional Codex runtime environment).

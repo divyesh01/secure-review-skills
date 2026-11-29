@@ -2,11 +2,12 @@
 
 ## Unreleased
 
+- Clarify installation and preview guidance, update the release checklist after CI passed, and complete the tester feedback instructions.
 - Add comprehensive Application Security Reviewer Guide and prompt cookbook (`docs/APPSEC_REVIEWER_GUIDE.md`) covering 5 practical review scenarios (PR diff review, multi-tenant BOLA deep-dive, BFLA audit, external policy triage, QA test planning).
 - Add deterministic offline review evaluator tool (`scripts/evaluate_review.py`) validating structural integrity, coordinate syntax and disk bounds, epistemic discipline, and providing optional fixture context for manual rubric review.
 - Add fourth synthetic static-review fixture (`role-bypass`) demonstrating Broken Function Level Authorization (BFLA), with answer key and evaluation rubric criteria.
 - Add three exemplar sample review reports under `evals/samples/` (`sample-tenant-unscoped-review.md`, `sample-external-policy-review.md`, `sample-role-bypass-review.md`).
-- Extend skill validator with `--check-fixtures` capability and expand the automated test suite to 65 unit tests with deterministic evaluator regression coverage.
+- Extend skill validator with `--check-fixtures` capability and expand the automated test suite to 67 unit tests with deterministic evaluator regression coverage.
 - Add four evidence-first, local-source-only API security review skills.
 - Add three synthetic fixtures, a ground-truth answer key, a standardized offline prompt, and a human-run scoring rubric.
 - Add a standard-library skill validator, 27 unit tests, and a least-privilege GitHub Actions workflow.
