@@ -90,6 +90,7 @@ References: [evals/rubric.md](evals/rubric.md), [evals/fixtures/expected-results
 - Upstream defenses (gateways, proxies, identity providers) cannot be validated locally and must be marked `UNKNOWN` or `UNVERIFIED`.
 - Test planning is conceptual and does not produce executable tests or fuzzing.
 - Review quality depends on the executing model's reasoning.
+- Explicit non-guarantees (not SAST, no vulnerability guarantee) and data-handling details: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md#explicit-non-guarantees-not-sast-no-vulnerability-guarantee-no-external-privacy-guarantee).
 
 ## Compatibility
 
@@ -101,9 +102,13 @@ References: [evals/rubric.md](evals/rubric.md), [evals/fixtures/expected-results
 
 Documented install paths only; runtime host compatibility is explicitly unverified, and there are no published benchmark results. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
+Pre-release status (v0.1.0 pending): [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
+
 ## Project docs
 
 - [Project brief](docs/PROJECT_BRIEF.md)
+- [AppSec reviewer guide](docs/APPSEC_REVIEWER_GUIDE.md)
+- [Compatibility](docs/COMPATIBILITY.md)
 - [Release readiness](docs/RELEASE_READINESS.md)
 - [Feedback template](docs/FEEDBACK_TEMPLATE.md)
 - [Reference study](docs/REFERENCE_STUDY.md)
@@ -112,6 +117,10 @@ Documented install paths only; runtime host compatibility is explicitly unverifi
 
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [SECURITY.md](SECURITY.md)
+
+## Maintainer
+
+`@divyesh01` is the current sole contributor, as GitHub listed on 2026-11-29. See the [contributors page](https://github.com/divyesh01/secure-review-skills/graphs/contributors).
 
 ## License
 

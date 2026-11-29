@@ -91,3 +91,98 @@ The table below summarizes how structural insights from these repositories infor
 | **Audit Methodology** | Phased review and structured verification outputs (`cloudflare/security-audit-skill`) | Four-stage pipeline; mandatory source line coordinates; partitioned findings separating verified issues from `UNKNOWN`. |
 | **Composability & Install** | Granular, composable workflows with host-specific docs (`mattpocock/skills`) | Single-purpose modular skills; clear mapping tables for Codex, Claude Code, and Copilot. |
 | **Execution Boundary** | Often leverages active execution or external tools | **Strictly static & passive**: zero code execution, zero network requests, zero source mutation. |
+
+---
+
+## Focused Comparison: Adjacent Projects (2026-11-29)
+
+### Scope, method, and limitations
+
+This section is a **documentation-focused comparison** appended on 2026-11-29. It compares Secure Review Skills with four adjacent public projects:
+
+- [`cloudflare/security-audit-skill`](https://github.com/cloudflare/security-audit-skill)
+- [`mukul975/Anthropic-Cybersecurity-Skills`](https://github.com/mukul975/Anthropic-Cybersecurity-Skills)
+- [`prompt-security/clawsec`](https://github.com/prompt-security/clawsec)
+- [`wshobson/agents`](https://github.com/wshobson/agents)
+
+**Method and limitations (read before interpreting):**
+
+- Comparison is based on **public documentation and selected files only** (READMEs and, for `cloudflare/security-audit-skill`, `skills/security-audit/SKILL.md`). **No competitor software was executed**, installed, or benchmarked.
+- No star counts, download counts, or "top list" rankings are used. This is **not** a definitive or globally ranked list; it is a bounded inspection of four adjacent projects plus our own repository.
+- README-reported counts and feature lists are time-sensitive and may drift; avoid hardcoding counts. Re-verify against current upstream documentation before quoting.
+- License details are stated only where the bounded evidence supports them (e.g., `prompt-security/clawsec` is AGPL per its README). Other projects' licenses were not verified in this inspection and are not asserted here.
+- Secure Review Skills' own status claims are limited to verified facts: public MIT pre-release, four passive skills, local static source review, offline structural evaluator, four synthetic fixtures plus human rubric, no published model benchmark, host paths documented but runtime compatibility NOT VERIFIED.
+
+### Sources inspected (selected files)
+
+| Project | Files inspected |
+| --- | --- |
+| `cloudflare/security-audit-skill` | `README.md`; `skills/security-audit/SKILL.md` |
+| `mukul975/Anthropic-Cybersecurity-Skills` | `README.md` |
+| `prompt-security/clawsec` | `README.md` |
+| `wshobson/agents` | `README.md` |
+
+### How each project differs from Secure Review Skills
+
+#### `cloudflare/security-audit-skill` — broad phased security audit skill
+
+- **Focus:** one broad phased security audit skill covering reconnaissance, hunting, and validation/reporting, rather than API authorization specifically.
+- **Execution model:** source-first, but can use an OS sandbox for target-controlled code. Secure Review Skills is strictly passive: no target execution, tests, network traffic, or mutation.
+- **Evaluation/testing:** repository contains a coverage ledger and finding validators/tests. Secure Review Skills has synthetic fixtures, a rubric, and an offline structural evaluator that checks report structure and source coordinates only (not semantic correctness).
+- **Portability:** Agent Skills-style skill; documented host paths are not detailed in the inspected files.
+- **Maturity:** published skill with validators/tests; no runtime-host verification claim is made here.
+
+#### `mukul975/Anthropic-Cybersecurity-Skills` — broad cybersecurity skill catalog
+
+- **Focus:** broad framework-mapped cybersecurity skill catalog across many domains. Its README describes an API Security domain covering GraphQL, REST, OWASP API Top 10, and WAF bypass. Secure Review Skills is narrower: four skills focused on API authorization review.
+- **Execution model:** numerous playbooks direct users to active security tools. Secure Review Skills never dispatches network traffic or runs target code/tests.
+- **Evaluation/testing:** not described in the inspected README; no claim made.
+- **Portability:** skill catalog; multi-host details not specified in the inspected README.
+- **Maturity:** community catalog; README-reported counts can drift, so counts are intentionally not hardcoded here.
+
+#### `prompt-security/clawsec` — OpenClaw-family runtime protection suite
+
+- **Focus:** OpenClaw-family security suite with hooks, integrity/drift checks, install safeguards, and a signed advisory feed. This is a distinct runtime protection product, not a passive source-review skill pack.
+- **Execution model:** runtime protection and advisory-feed oriented, distinct from static local source review.
+- **Evaluation/testing:** not described in the inspected README; no claim made.
+- **Portability:** OpenClaw-family.
+- **Maturity:** distinct runtime protection product; license is AGPL per its README.
+
+#### `wshobson/agents` — general plugin/skill catalog
+
+- **Focus:** general plugin/skill catalog with multi-harness adapters and evaluation tooling, not security-specific. Secure Review Skills is security/API-authorization specific.
+- **Execution model:** general agent tooling rather than a passive security review methodology.
+- **Evaluation/testing:** evaluation tooling is present; "Verified" is a paid layer separate from the core OSS.
+- **Portability:** multi-harness adapters.
+- **Maturity:** large catalog; README counts are time-sensitive.
+
+### Comparison table
+
+| Dimension | Secure Review Skills (ours) | `cloudflare/security-audit-skill` | `mukul975/Anthropic-Cybersecurity-Skills` | `prompt-security/clawsec` | `wshobson/agents` |
+| --- | --- | --- | --- | --- | --- |
+| **Focus** | Passive API authorization review (BOLA/IDOR/tenant scoping) via 4 skills | Broad phased security audit skill | Broad framework-mapped cybersecurity catalog; README includes API Security coverage such as GraphQL, REST, OWASP API Top 10, and WAF bypass | OpenClaw-family security suite (hooks, drift, advisories) | General plugin/skill catalog with eval tooling |
+| **Execution model** | Static source inspection only; no target execution, tests, network, or mutation | Source-first; can use OS sandbox for target-controlled code | Many playbooks direct users to active security tools | Runtime protection product | General agent tooling |
+| **Evaluation/testing** | Synthetic fixtures + rubric + offline structural evaluator; no published scores | Coverage ledger + finding validators/tests | Not described in inspected README | Not described in inspected README | Eval tooling present; paid "Verified" layer separate from core OSS |
+| **Portability** | Documented paths for Codex/Claude/Copilot; runtime NOT VERIFIED | Agent Skills style; host paths not detailed in inspected files | Catalog; multi-host details not specified in inspected README | OpenClaw-family | Multi-harness adapters |
+| **Maturity** | Public pre-release (v0.1.0 pending); MIT; single contributor | Published skill with validators/tests | Community catalog; counts drift | Runtime protection product; AGPL | Large catalog; time-sensitive counts |
+
+### What is genuinely distinctive about Secure Review Skills
+
+- **Passive-only boundary:** no target code execution, no test execution, no network traffic, no source mutation. This is an intentional scope choice, not a missing feature.
+- **API authorization specificity:** four composable skills focused on API authorization (ingress inventory -> pathway tracing -> non-executed test planning -> partitioned reporting), rather than a general security audit or catalog.
+- **Epistemic discipline:** every confirmed finding requires exact file:line evidence; uninspected tiers must be marked `UNKNOWN`/`UNVERIFIED`; safe, well-scoped paths are acknowledged rather than manufactured into findings.
+- **Partitioned reporting:** confirmed findings are separated from unverified concerns and out-of-scope areas.
+- **Offline structural evaluator:** `scripts/evaluate_review.py` checks report structure and cited source coordinates only; it does not determine semantic vulnerability correctness, and no benchmark results are published.
+- **Explicit non-guarantees:** documented as not SAST, no vulnerability guarantee, and no external privacy guarantee (see `docs/PROJECT_BRIEF.md`).
+
+### Honest gaps and practical next steps
+
+- **Human-scored evaluation results are missing (Step 6 PARTIAL):** run paired baseline-vs-skill-assisted trials on all four fixtures in at least one verified host, score with `evals/rubric.md`, and record host/model/prompt/condition/evidence before any accuracy/coverage claim.
+- **Runtime host verification is pending (Step 8 PENDING):** smoke tests in at least two agent hosts remain NOT VERIFIED for Codex, Claude Code, and Copilot.
+- **Single contributor and no external feedback yet (Step 9 PENDING):** community feedback collection has not started.
+- **No published model benchmark or accuracy/coverage results:** do not claim outperformance or measured accuracy until trials are run and scored.
+- **Counts/features may change:** re-verify competitor documentation before quoting any counts or features; do not hardcode drift-prone numbers.
+
+### Documentation structure observations (separate from the project comparison)
+
+An earlier 50-README benchmark (a high-star sample from eight GitHub searches, not a globally ranked top 50; 25 long READMEs were read by opening/headings rather than exhaustively) observed that strong documentation tends to lead with a clear promise, quick start, catalog, proof links, explicit limits, and a contribution path. These observations informed Secure Review Skills' README structure. They are **not** a ranking of the projects above and are not treated as a definitive top list.
