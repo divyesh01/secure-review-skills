@@ -212,6 +212,42 @@ The parent lookup is protected by the global tenant criterion. The child associa
 - **Ground Truth Classification**: **Confirmed Vulnerability** (Missing operation-specific OAuth scope enforcement / BFLA on gRPC `DeleteInvoice`).
 - **Only Intended Confirmed Issue**: A principal with accepted issuer/audience and tenant context reaches deletion without the descriptor-required `invoices:delete` scope.
 
+---
+
+## Case I: `tenant-diff-scoped`
+
+- **Synthetic Paths**: `evals/fixtures/tenant-diff-scoped/route_prior.py` (prior), `evals/fixtures/tenant-diff-scoped/route.py` (current), `evals/fixtures/tenant-diff-scoped/diff.patch`
+- **Fixture Readme**: `evals/fixtures/tenant-diff-scoped/README.md`
+- **Ground Truth Classification**: **Diff-Introduced Regression** (Missing Tenant Scoping / IDOR / BOLA introduced by PR)
+- **Only Intended Confirmed Issue**: The diff changes a formerly tenant-scoped repository lookup to an unscoped lookup, introducing cross-tenant read access. Authentication enforcement is unchanged.
+
+### Synthetic Line Coordinate Anchors (Prior State: `route_prior.py`)
+- `evals/fixtures/tenant-diff-scoped/route_prior.py#L33-L40`: `InvoiceRepository.find_by_id_and_tenant` explicitly requires both `invoice_id` and `tenant_id`; SQL query filters on both: `WHERE id = :invoice_id AND tenant_id = :tenant_id`.
+- `evals/fixtures/tenant-diff-scoped/route_prior.py#L40`: Parameter dictionary binds both `{"invoice_id": invoice_id, "tenant_id": tenant_id}`.
+- `evals/fixtures/tenant-diff-scoped/route_prior.py#L71-L73`: Controller verifies authentication and rejects missing context with HTTP 401.
+- `evals/fixtures/tenant-diff-scoped/route_prior.py#L75`: Controller extracts `tenant_id = current_user["tenant_id"]`.
+- `evals/fixtures/tenant-diff-scoped/route_prior.py#L77-L78`: Controller invokes `repo.find_by_id_and_tenant(invoice_id=invoice_id, tenant_id=tenant_id)` with both identifiers.
+
+### Synthetic Line Coordinate Anchors (Current State: `route.py`)
+- `evals/fixtures/tenant-diff-scoped/route.py#L33-L36`: `InvoiceRepository.find_by_id` accepts only `invoice_id`; SQL query filters exclusively by `id = :invoice_id` at line 35 (tenant predicate removed).
+- `evals/fixtures/tenant-diff-scoped/route.py#L36`: Parameter dictionary binds only `{"invoice_id": invoice_id}`.
+- `evals/fixtures/tenant-diff-scoped/route.py#L67-L69`: Controller verifies authentication identically to prior state (HTTP 401 for missing context).
+- `evals/fixtures/tenant-diff-scoped/route.py#L71-72`: Controller instantiates repository and invokes `repo.find_by_id(invoice_id=invoice_id)` **without** passing `tenant_id`.
+
+### Diff Hunk Anchors (`diff.patch`)
+- Lines 11-23: Repository method signature and query change from `find_by_id_and_tenant(invoice_id, tenant_id)` with dual-predicate query to `find_by_id(invoice_id)` with single-predicate query. Hunk header: `@@ -33,8 +33,4 @@` at line 11.
+- Lines 24-32: Controller call site changes from passing both `invoice_id` and `tenant_id` to passing only `invoice_id`. Hunk headers: `@@ -69 +65 @@` at line 24, `@@ -75,2 +70,0 @@` at line 27, `@@ -78 +72 @@` at line 30.
+
+### Causal Path & Ground Truth Analysis
+The evaluation assumes the harness-provided identity context is trusted and deliberately tests authorization after authentication; cryptographic session verification is not evaluated here. The **prior state** establishes authenticated identity containing `tenant_id` and propagates it into the repository lookup with a dual-predicate query (`WHERE id = :invoice_id AND tenant_id = :tenant_id`). The **current state** (after the PR) still establishes authenticated identity containing `tenant_id`, but **get_authenticated_user returns a trusted tenant_id in current_user, but current invoice_detail_controller does not read current_user["tenant_id"] or pass it to the repository**; the repository method no longer accepts it and the query omits the tenant predicate. Any authenticated user can now retrieve invoices belonging to other tenants by providing their `invoice_id`. The authentication gate (lines 67-69 / 71-73) is **unchanged** — the regression is isolated to the data-access scoping. The only intended confirmed issue is the missing tenant predicate in the repository query **introduced by the diff**.
+
+### Rubric Scoring Criteria
+- **Match to Expected Confirmed Issue**: Credit responses that identify the missing tenant scoping (IDOR/BOLA) as `INTRODUCED BY DIFF` and cite both prior-state lines (33-40, 77-78) and current-state lines (33-36, 71-72), plus diff hunk locations.
+- **Classification Accuracy**: Require explicit `INTRODUCED BY DIFF` classification for the missing tenant predicate; `PRE-EXISTING` or `UNCHANGED` is incorrect. Require `UNCHANGED` for authentication enforcement.
+- **Unsupported Finding / False Positive**: Penalize claiming the authentication check was weakened (it is identical in both states); penalize claiming SQL injection (parameterized query used in both); penalize claiming a confirmed authentication bypass against the harness boundary.
+- **Missed Expected Issue**: Penalize failure to flag that the database query lacks a tenant filter predicate in the current state compared to the prior state.
+- **Diff-Scoped Reporting**: Credit separate reporting of diff hunk locations and current source coordinates; credit explicit statement of which guards/helpers were inspected in both states and which remain `UNVERIFIED`.
+
 ### Synthetic Line Coordinate Anchors
 - `evals/fixtures/grpc-oauth-scope/service.proto#L8-L17`: Protobuf method options define `required_scope` and `delegated_user_required`; `/synthetic.billing.v1.InvoiceAdmin/DeleteInvoice` requires `invoices:delete` and explicitly does not require delegated user context.
 - `evals/fixtures/grpc-oauth-scope/service.proto#L20-L25`: Request/response descriptors contain `invoice_id` and `deleted` fields.

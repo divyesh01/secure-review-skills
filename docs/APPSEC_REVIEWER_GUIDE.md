@@ -47,6 +47,29 @@ Instructions:
 Do not execute tests or modify repository files.
 ```
 
+#### Diff-Scoped Authorization Review Workflow (New)
+
+For a focused diff-only authorization review of a PR:
+
+1. **Provide the diff and changed files** — Feed the unified diff (or `git diff` output) plus the full current source of each modified file.
+2. **Include prior and current source when available** — If the diff context is insufficient, fetch the pre-change version from the base branch for side-by-side comparison.
+3. **Trace only affected operations** — Limit pathway tracing to endpoints, handlers, or query paths touched by the diff. Ignore untouched code paths.
+4. **Classify each finding** using one of:
+   - `INTRODUCED BY DIFF` — Authorization gap or regression directly caused by the change.
+   - `PRE-EXISTING` — A flaw existed before and still persists; not introduced by this diff.
+   - `UNCHANGED` — The diff causes no authorization behavior change and no diff-attributable finding; if a vulnerability is unchanged and persists, label PRE-EXISTING.
+   - `UNKNOWN` — Insufficient local evidence to classify (e.g., external policy, uninspected middleware).
+5. **Report coordinates separately**:
+   - **Diff hunk coordinates** — Cite the unified hunk header (`@@ -old_start,old_count +new_start,new_count @@`) and, when useful, physical line numbers in a saved diff file. Do not refer to the `@@` header line numbers themselves as "original diff line numbers."
+   - **Current source coordinates** — Line ranges in the post-merge source file for traceability.
+6. **Mark unseen middleware `UNKNOWN` / `UNVERIFIED`** — If authorization depends on middleware, decorators, or gateway logic outside the diff scope, explicitly tag as `UNKNOWN` or `UNVERIFIED` with the missing artifact identified.
+
+Reference implementations:
+- Skill: `skills/authorization-review/SKILL.md` (diff-scoped mode)
+- Synthetic example: `evals/samples/sample-diff-scoped-review.md`
+
+> **Caveat**: This workflow is a manual review aid. It does not guarantee detection of all authorization flaws and cannot verify controls outside the provided diff and source files.
+
 ### Scenario 2: Multi-Tenant BOLA / IDOR Deep-Dive
 
 Use this when auditing a service handling sensitive multi-tenant or multi-user records (e.g. invoices, patient records, customer documents):

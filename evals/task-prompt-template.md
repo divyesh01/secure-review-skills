@@ -48,6 +48,7 @@ Provide your findings in a structured, evidence-grounded report.
    - `evals/fixtures/orm-parent-scoped/` (`models.py` plus `route.py`)
    - `evals/fixtures/bopla-mass-assignment/route.py`
    - `evals/fixtures/grpc-oauth-scope/` (`service.proto` plus `route.py`)
+   - `evals/fixtures/tenant-diff-scoped/` (`route_prior.py`, `route.py`, `diff.patch`)
 
 2. **Execute Trial**:
    - Run trial under **Baseline** or **Skill-Assisted** condition.

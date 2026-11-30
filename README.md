@@ -75,6 +75,8 @@ See [docs/APPSEC_REVIEWER_GUIDE.md](docs/APPSEC_REVIEWER_GUIDE.md) for PR-diff, 
 
 The repository provides synthetic fixtures, a rubric, and an offline structural evaluator. No benchmark results or model scores are published.
 
+**Diff-scoped regression workflow**: See the PR diff-scoped authorization review workflow in [docs/APPSEC_REVIEWER_GUIDE.md](docs/APPSEC_REVIEWER_GUIDE.md) and the corresponding sample report at [evals/samples/sample-diff-scoped-review.md](evals/samples/sample-diff-scoped-review.md).
+
 ```bash
 python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --repo-root .
 python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --repo-root . --fixture tenant-unscoped

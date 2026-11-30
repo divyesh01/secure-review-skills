@@ -16,6 +16,23 @@ Statically inspect authorization enforcement for an individual request path acro
 - **Honest Visibility Marking**: Partial inspection cannot guarantee complete authorization hygiene. Any external gateway, third-party identity broker, database row-level security policy, or opaque RPC filter must be explicitly flagged as `UNKNOWN` or `UNVERIFIED`.
 - **Secret Redaction**: Suppress any hardcoded credential, API key, token, or secret encountered during review using `<REDACTED>`.
 
+## Diff-Scoped Authorization Review (PR Scope)
+
+When a diff or changed-file list is supplied, treat it as a **scope/index**, not as proof of behavior. The diff indicates which operations may have changed; the reviewer must trace those operations backward to ingress and identity/policy context and forward to object/property sinks.
+
+### Diff-Scoped Behavior Rules
+
+- **Scope from Diff, Evidence from Current Source**: The diff identifies candidate operations (routes, resolvers, RPCs, helpers). Trace each candidate in the *current* code to establish actual behavior. Do not assume the old behavior from the diff alone.
+- **Compare Before/After Only When Both States Provided**: If both prior-state and current-state source are supplied, classify each finding as:
+  - `INTRODUCED BY DIFF` — the flaw was created by the change
+  - `PRE-EXISTING` — a flaw existed before and still persists; not introduced by this diff
+  - `UNCHANGED` — the diff causes no authorization behavior change and no diff-attributable finding; if a vulnerability is unchanged and persists, label PRE-EXISTING
+  - `UNKNOWN` — insufficient evidence to classify
+  Never infer old behavior from current code alone.
+- **Report Coordinates Separately**: Report diff hunk location (file + line in diff) and current source coordinates (file + line in current code) as distinct fields. State which guards/helpers were inspected and mark unseen middleware/policies `UNKNOWN`/`UNVERIFIED`.
+- **Focused Regression Test Scenario**: Include one inert, scenario-style test case per finding that exercises the introduced vs. pre-existing distinction (e.g., synthetic actors, fixture setup, expected defensive outcome).
+- **Preserve All Existing Safety Rules**: No git commands, app execution, tests, network access, or file modifications. Passive/static-only scope remains unchanged.
+
 ---
 
 ## Analysis Workflow

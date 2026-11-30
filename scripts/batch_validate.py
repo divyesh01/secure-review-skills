@@ -32,6 +32,7 @@ SAMPLE_REVIEWS: tuple[tuple[str, str], ...] = (
     ("sample-orm-parent-scoped-review.md", "orm-parent-scoped"),
     ("sample-bopla-mass-assignment-review.md", "bopla-mass-assignment"),
     ("sample-grpc-oauth-scope-review.md", "grpc-oauth-scope"),
+    ("sample-diff-scoped-review.md", "tenant-diff-scoped"),
 )
 
 FIXTURE_NAMES: tuple[str, ...] = (
@@ -43,6 +44,7 @@ FIXTURE_NAMES: tuple[str, ...] = (
     "orm-parent-scoped",
     "bopla-mass-assignment",
     "grpc-oauth-scope",
+    "tenant-diff-scoped",
 )
 
 

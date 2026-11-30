@@ -53,6 +53,7 @@ KNOWN_FIXTURES: tuple[str, ...] = (
     "orm-parent-scoped",
     "bopla-mass-assignment",
     "grpc-oauth-scope",
+    "tenant-diff-scoped",
 )
 
 

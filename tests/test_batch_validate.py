@@ -120,7 +120,7 @@ class TestBatchValidate(unittest.TestCase):
         self.temp_dir.cleanup()
 
     def _create_sample_reviews(self) -> None:
-        """Create all 8 sample review files."""
+        """Create all 9 sample review files."""
         for sample_name, fixture_name in batch_validate.SAMPLE_REVIEWS:
             review_path = self.samples_dir / sample_name
             # Customize the template for each fixture
@@ -141,7 +141,7 @@ class TestBatchValidate(unittest.TestCase):
 
         results = batch_validate.validate_all_samples(self.repo_root)
 
-        self.assertEqual(len(results), 8)
+        self.assertEqual(len(results), 9)
         for result in results:
             self.assertTrue(result["passed"], f"Sample {result.get('sample')} failed: {result['errors']}")
             self.assertEqual(result["metadata"]["confirmed_findings_count"], 1)
@@ -152,7 +152,7 @@ class TestBatchValidate(unittest.TestCase):
         # Don't create sample reviews - they'll be missing
         results = batch_validate.validate_all_samples(self.repo_root)
 
-        self.assertEqual(len(results), 8)
+        self.assertEqual(len(results), 9)
         for result in results:
             self.assertFalse(result["passed"])
             self.assertTrue(any("not found" in e for e in result["errors"]))
@@ -164,7 +164,7 @@ class TestBatchValidate(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertTrue(results[0]["passed"])
         self.assertEqual(results[0]["component"], "fixtures")
-        self.assertEqual(results[0]["metadata"]["fixture_count"], 8)
+        self.assertEqual(results[0]["metadata"]["fixture_count"], 9)
 
     def test_validate_all_fixtures_missing_readme_fails(self) -> None:
         """Fixture missing README.md should fail."""
@@ -233,7 +233,7 @@ class TestBatchValidate(unittest.TestCase):
         self.assertEqual(exit_code, 0)
         output = stdout_buffer.getvalue()
         self.assertIn("BATCH VALIDATION SUMMARY", output)
-        self.assertIn("OVERALL: 10/10 validation targets passed", output)  # 8 samples + 1 fixtures + 1 skills
+        self.assertIn("OVERALL: 11/11 validation targets passed", output)  # 9 samples + 1 fixtures + 1 skills
 
     def test_cli_main_samples_only(self) -> None:
         """CLI with --samples-only should only validate samples."""
@@ -249,7 +249,7 @@ class TestBatchValidate(unittest.TestCase):
 
         self.assertEqual(exit_code, 0)
         output = stdout_buffer.getvalue()
-        self.assertIn("SAMPLE REVIEWS (8/8 passed)", output)
+        self.assertIn("SAMPLE REVIEWS (9/9 passed)", output)
         self.assertNotIn("FIXTURES", output)
         self.assertNotIn("SKILLS", output)
 
@@ -299,11 +299,11 @@ class TestBatchValidate(unittest.TestCase):
 
         self.assertEqual(exit_code, 0)
         output = stdout_buffer.getvalue()
-        self.assertIn("SAMPLE REVIEWS (8/8 passed)", output)
+        self.assertIn("SAMPLE REVIEWS (9/9 passed)", output)
         self.assertIn("FIXTURES", output)
         self.assertNotIn("SKILLS", output)
-        # Overall should be 9 targets (8 samples + 1 fixtures), not 10
-        self.assertIn("OVERALL: 9/9 validation targets passed", output)
+        # Overall should be 10 targets (9 samples + 1 fixtures), not 11
+        self.assertIn("OVERALL: 10/10 validation targets passed", output)
 
     def test_cli_main_json_output(self) -> None:
         """CLI with --json should output valid JSON."""
@@ -323,8 +323,8 @@ class TestBatchValidate(unittest.TestCase):
 
         self.assertIn("summary", data)
         self.assertIn("results", data)
-        self.assertEqual(data["summary"]["total"], 10)
-        self.assertEqual(data["summary"]["passed"], 10)
+        self.assertEqual(data["summary"]["total"], 11)
+        self.assertEqual(data["summary"]["passed"], 11)
         self.assertEqual(data["summary"]["failed"], 0)
 
     def test_cli_main_failure(self) -> None:
@@ -353,7 +353,7 @@ class TestBatchValidate(unittest.TestCase):
     # --- Regression Tests for Targeted Issues ---
 
     def test_summary_table_shows_sample_specific_totals(self) -> None:
-        """Regression test: SAMPLE REVIEWS line must show sample-specific passed/total (8/8), not global."""
+        """Regression test: SAMPLE REVIEWS line must show sample-specific passed/total (9/9), not global."""
         self._create_sample_reviews()
 
         results = batch_validate.validate_all_samples(self.repo_root)
@@ -370,10 +370,10 @@ class TestBatchValidate(unittest.TestCase):
             sys.stdout = orig_stdout
 
         output = stdout_buffer.getvalue()
-        # Should show "SAMPLE REVIEWS (8/8 passed)" not "SAMPLE REVIEWS (10/10 passed)"
-        self.assertIn("SAMPLE REVIEWS (8/8 passed)", output)
-        self.assertNotIn("SAMPLE REVIEWS (10/10 passed)", output)
-        self.assertIn("OVERALL: 10/10 validation targets passed", output)
+        # Should show "SAMPLE REVIEWS (9/9 passed)" not "SAMPLE REVIEWS (11/11 passed)"
+        self.assertIn("SAMPLE REVIEWS (9/9 passed)", output)
+        self.assertNotIn("SAMPLE REVIEWS (11/11 passed)", output)
+        self.assertIn("OVERALL: 11/11 validation targets passed", output)
 
     def test_json_output_file_fields_are_repo_relative(self) -> None:
         """Regression test: JSON 'file' fields must be repo-relative paths, not absolute."""

@@ -1,0 +1,32 @@
+--- route_prior.py
++++ route.py
+@@ -3,2 +3,2 @@
+-Synthetic static-review fixture: tenant-diff-scoped (PRIOR STATE).
+-This is the BEFORE state showing a tenant-scoped invoice lookup.
++Synthetic static-review fixture: tenant-diff-scoped (CURRENT STATE).
++This is the AFTER state showing an unscoped invoice lookup (tenant filter removed).
+@@ -28 +28 @@
+-    """Repository accessing synthetic invoice records WITH tenant scoping."""
++    """Repository accessing synthetic invoice records WITHOUT tenant scoping."""
+@@ -33,8 +33,4 @@
+-    def find_by_id_and_tenant(self, invoice_id: str, tenant_id: str) -> Optional[Dict[str, Any]]:
+-        # Enforces both invoice_id and authenticated tenant scope in query
+-        query = (
+-            "SELECT id, tenant_id, amount "
+-            "FROM invoices "
+-            "WHERE id = :invoice_id AND tenant_id = :tenant_id"
+-        )
+-        return self.db.query(query, {"invoice_id": invoice_id, "tenant_id": tenant_id})
++    def find_by_id(self, invoice_id: str) -> Optional[Dict[str, Any]]:
++        # Synthetic regression: query filters only by invoice_id and omits tenant scoping
++        query = "SELECT id, tenant_id, amount FROM invoices WHERE id = :invoice_id"
++        return self.db.query(query, {"invoice_id": invoice_id})
+@@ -69 +65 @@
+-    Login identity is established and tenant scope is enforced in repository lookup.
++    Login identity is established, but repository lookup does not pass tenant context.
+@@ -75,2 +70,0 @@
+-    tenant_id = current_user["tenant_id"]
+-
+@@ -78 +72 @@
+-    invoice = repo.find_by_id_and_tenant(invoice_id=invoice_id, tenant_id=tenant_id)
++    invoice = repo.find_by_id(invoice_id=invoice_id)
