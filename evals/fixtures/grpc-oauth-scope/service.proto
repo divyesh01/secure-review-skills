@@ -1,0 +1,26 @@
+# NOTICE: synthetic static-review Protobuf descriptor; do not execute or compile.
+syntax = "proto3";
+
+package synthetic.billing.v1;
+
+import "google/protobuf/descriptor.proto";
+
+extend google.protobuf.MethodOptions {
+  string required_scope = 50001;
+  bool delegated_user_required = 50002;
+}
+
+service InvoiceAdmin {
+  rpc DeleteInvoice(DeleteInvoiceRequest) returns (DeleteInvoiceResponse) {
+    option (required_scope) = "invoices:delete";
+    option (delegated_user_required) = false;
+  }
+}
+
+message DeleteInvoiceRequest {
+  string invoice_id = 1;
+}
+
+message DeleteInvoiceResponse {
+  bool deleted = 1;
+}

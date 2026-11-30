@@ -1,6 +1,6 @@
 ---
 name: authorization-review
-description: Statically trace a single request pathway from endpoint routing through authentication, authorization policy guards, object retrieval, and ownership scoping without dynamic execution or network access.
+description: Statically trace REST, GraphQL, and gRPC operations through identity, policy, resolver or interceptor chains, ownership scoping, and field-level authorization without execution, network access, or source modification.
 license: MIT
 ---
 
@@ -20,61 +20,84 @@ Statically inspect authorization enforcement for an individual request path acro
 
 ## Analysis Workflow
 
-Follow an isolated request trajectory from endpoint registration to data persistence:
+Follow one operation from its transport registration through every inspected control to data access and response serialization. Record repository-relative, 1-based `file:line` coordinates for each link; operation names alone are not evidence.
 
-### 1. Route Ingress Identification
-- Locate the router declaration (e.g., controller mapping, framework route decorator, dispatcher entry).
-- Note HTTP method, URL pattern, and parameter extractions (path tokens, query arguments, body payloads).
+### 1. Operation and Descriptor Identification
+- **REST**: Locate route registration and record HTTP method, URL pattern, handler, and path/query/body extractions.
+- **GraphQL**: Inspect schema definitions and resolver maps. Record the operation root (`Query`, `Mutation`, or `Subscription`), each selected `Type.field`, arguments, directives, and resolver coordinates. Trace the full nested selection path (for example, `Query.workspace -> Workspace.invoice -> Invoice.amount`) instead of reporting only `POST /graphql`. A guard on the root field does not establish authorization for nested resolvers.
+- **gRPC**: Inspect `.proto` files and generated/static descriptor registrations. Record fully qualified `/package.Service/Method`, RPC cardinality, request/response messages and fields, method options, service implementation, and registration coordinates. Keep descriptor evidence distinct from interceptor and handler evidence.
+- Explicitly list inspected files and unresolved generated, external, or dynamically registered components. Do not convert uninspected registration code into a missing-control finding.
 
-### 2. Identity Context Propagation
-- Trace how caller identity is extracted from request context (session stores, token decoders, security headers).
-- Determine whether identity context is trusted (server-minted claims) or client-supplied.
-- If identity extraction relies on upstream web-tier headers not validated within local source, mark identity context validation as `UNVERIFIED`.
+### 2. Identity, OAuth/OIDC, and Caller Context
+- Trace identity from session context, token validation, gRPC metadata, or trusted upstream context to the values consumed by authorization and persistence. Distinguish verified server-derived claims from caller-supplied headers and arguments.
+- For OAuth/OIDC, inspect locally visible issuer (`iss`), audience (`aud`), signature/key configuration, scopes (`scope`/`scp`), permissions, roles, and their enforcement call sites. Match required scopes or permissions to the specific operation; authentication or a broad login scope is not operation authorization.
+- Classify the grant/context: client-credentials tokens commonly identify a client/workload without a delegated end user, whereas delegated flows carry user context (for example `sub` and possibly actor/delegation claims). Do not infer user ownership from `client_id`, and do not treat a token with scopes as proof of a particular user's consent or identity.
+- Separate **invisible token metadata/validation** from **missing enforcement**. If issuer, audience, claims, signing keys, or an upstream validator are outside scope, mark that metadata or validation `UNKNOWN`/`UNVERIFIED`. Confirm missing scope/permission enforcement only when the operation requirement and the relevant enforcement chain are visible and the required check is demonstrably absent.
 
-### 3. Middleware & Policy Interceptors
-- Inspect middleware pipelines, route guards, decorators, and interceptor classes applied to the target route.
-- Confirm whether interceptors perform broad authentication checks (is the user logged in?) versus granular authorization checks (does the caller have the required permission/role for this specific resource?).
+### 3. Middleware, Directives, Policies, and Interceptors
+- Trace global and operation-specific middleware, guards, decorators, GraphQL schema/field directives, policy-engine calls, and gRPC client/server metadata interceptors in their actual order. Record whether identity and scopes survive context propagation into nested resolvers, DataLoaders, and handlers.
+- Distinguish authentication-only checks from operation permission and object/field authorization. For a policy engine, record subject, action, resource, and context supplied; its decision is `UNVERIFIED` when its rules or implementation are outside scope.
+- Do not assume an interceptor applies to every RPC or resolver without registration evidence. Conversely, do not report a missing check merely because it is not inline in the handler.
 
-### 4. Identifier Extraction vs. Identity Context
-- Isolate the exact source of target resource IDs (e.g., `req.params.id`, `body.organization_id`).
-- Compare the resource identifier against trusted identity attributes (e.g., `req.user.account_id`, `jwt.sub`).
-- Note whether the identifier is accepted unconditionally from untrusted user input without cross-referencing tenant or user affiliation.
+### 4. Identifier, Parent, and Nested Data-Flow Tracing
+- Isolate resource identifiers from REST input, GraphQL arguments and parent objects, or Protobuf request fields. Compare them with trusted identity, tenant, and permission attributes.
+- For GraphQL, inspect every nested resolver that crosses an object or tenant boundary. Trace DataLoader batch keys, loader construction/cache lifetime, and fetched predicates: batching by object ID alone can omit tenant scope, while caching across callers can leak previously authorized data. If loader implementation or cache scope is not visible, mark it `UNVERIFIED`.
+- For gRPC, distinguish message-field authorization from metadata authentication and follow unary/streaming handler calls into repositories and response construction.
 
-### 5. Data Access & Scoping Verification
-- Inspect repository queries, ORM calls, or raw SQL statements executing the fetch or mutation.
-- Check whether query predicates bind to both the requested resource identifier AND the authenticated caller's tenant/ownership token:
-  - *Well-scoped example*: `WHERE id = :resource_id AND tenant_id = :authenticated_tenant`
-  - *Unscoped example*: `WHERE id = :resource_id`
-- Evaluate read versus write boundaries: verify if mutative operations (PUT, POST, DELETE, PATCH) enforce stricter permission thresholds than read queries.
+### 5. Ownership and Tenant Scoping Verification
+Before calling a query unscoped, inspect all applicable layers in scope:
+- raw SQL/repository predicates and parameter binding;
+- ORM global filters/default scopes, query listeners/criteria, their activation conditions, authenticated context source, and bypass options;
+- scoped associations (`parent.children`) and whether the parent itself was loaded through an enforced owner/tenant scope;
+- transitive ownership through parent/grandparent joins, ensuring every join preserves the trusted tenant/owner anchor;
+- middleware/policy checks and database views, stored procedures, or row-level security when locally visible.
+
+A bare `find_by_id` or ID-only batch key is not, by itself, proof of BOLA. Require a contiguous chain showing that none of the applicable inspected layers enforces the necessary binding. If relevant ORM configuration, policy rules, association definitions, interceptor registration, or database policy lies outside scope, mark scoping `UNKNOWN`/`UNVERIFIED`, identify the missing file/config, and make no confirmed unscoped-query claim.
+
+### 6. BOPLA, Mass Assignment, and Overposting
+Review property-level authorization separately from object-level scoping:
+- **Write inputs**: Trace REST body fields, GraphQL input fields/nested resolver arguments, and Protobuf request fields through DTO/serializer bindings, setters, `update(**fields)`-style calls, and persistence. Compare client-reachable fields with the operation- and caller-specific allowlist. Check privileged fields such as `role`, `is_admin`, `owner_id`, `tenant_id`, approval state, and billing limits. Object ownership checks do not authorize every writable property.
+- **Sensitive response fields**: Trace model attributes through serializers, response DTOs, GraphQL selection/nested resolvers, DataLoader results, and Protobuf response fields. Check role/field-specific redaction and accidental exposure of secrets, PII, internal tenant metadata, or administrative state.
+- Confirm BOPLA/mass assignment only with coordinates for the untrusted field or sensitive source, absent/bypassed property control across the inspected chain, the write or response sink, and a concrete privilege, integrity, or confidentiality impact. Otherwise record an `UNVERIFIED` concern with the missing binding/serialization evidence.
+
+### 7. Partition Conclusions and Unknowns
+- Evaluate read, write, nested-field, and operation-scope authorization independently; a secure parent query does not prove secure field mutation or response disclosure.
+- List confirmed findings separately from unresolved links. Never put an `UNKNOWN` dependency in the evidence chain as though it proved either safety or exploitability.
+- State exactly which operations, schema fields, descriptors, loaders, interceptors, models, policies, and response serializers were inspected and which were not.
 
 ---
 
 ## Trace Reporting Template
 
-Produce structured findings following this concise format:
+Produce structured findings following this concise format (all bracketed identifiers are fictional placeholders):
 
 ```markdown
-### Authorization Trace: [METHOD] [Path]
+### Authorization Trace: [REST METHOD path | GraphQL Operation Type.field selection path | gRPC /package.Service/Method]
 
-**Source Route**: `[file:line]` -> Controller method / handler name
+**Inspected Scope**: `[files and configuration actually inspected]`
+**Source Operation / Descriptor**: `[file:line]` -> [route, schema field/resolver, or RPC/service implementation]
 
 #### Pathway Chronology
-1. **Routing**: `[path/to/file:line]` - Route registration and parameter extraction.
-2. **Authentication**: `[path/to/file:line]` - Caller identity resolution (`req.user`).
-3. **Guard / Interceptor**: `[path/to/file:line]` - Policy or role enforcement (`HasRole`, `Authorize`).
-4. **Identifier Sourcing**: `[path/to/file:line]` - Resource identifier extracted from untrusted input (`[param_name]`).
-5. **Persistence / Scoping**: `[path/to/file:line]` - Data query and scoping predicates.
+1. **Transport Registration**: `[path/to/file:line]` - [HTTP route | GraphQL operation and Type.field path | Protobuf RPC and descriptor].
+2. **Identity / Token Validation**: `[path/to/file:line]` - [identity, issuer/audience, grant context, and trusted anchor; or UNVERIFIED gap].
+3. **Guard / Directive / Metadata Interceptor**: `[path/to/file:line]` - [authentication versus operation-specific scope/permission enforcement].
+4. **Nested Resolver / DataLoader / RPC Handler**: `[path/to/file:line]` - [context propagation, batch/cache scope, request field extraction].
+5. **Persistence / Parent Scoping**: `[path/to/file:line]` - [query, ORM global filter, scoped association, transitive parent ownership, policy/RLS evidence].
+6. **Input Binding / Response Serialization**: `[path/to/file:line]` - [write-field allowlist and sensitive response-field controls].
 
-#### Identifier & Context Comparison
-- Untrusted Parameter: `<param>` (Source: Path/Body/Query)
-- Trusted Anchor: `<identity_property>` (Source: Session/Token/Context)
-- Scoping Correlation: [Correlated in query | Decoupled | UNVERIFIED]
+#### Identifier, Claim & Context Comparison
+- Untrusted Input: `<field/argument/message field>` (Source: [Path/Body/GraphQL parent or argument/Protobuf request/metadata])
+- Trusted Anchor: `<identity/tenant/client/delegated-user property>`
+- Required Operation Scope / Permission: `[value and source coordinate | UNKNOWN]`
+- Scope Enforcement: [Explicitly verified | Missing with complete evidence | UNVERIFIED]
+- Scoping Correlation: [Correlated across query/ORM/parent/policy chain | Decoupled with complete evidence | UNVERIFIED]
 
-#### Boundary Assessment
-- Operation Privilege Level: [Read-Only | Mutative State Change]
-- Role/Permission Check: [Explicitly verified | Missing | UNVERIFIED]
-- Ownership/Tenant Binding: [Enforced | Missing | UNVERIFIED]
+#### Property-Level Boundary Assessment
+- Operation Privilege Level: [Read | Write | Read and Write]
+- Write Field Authorization: [Allowlisted and enforced | BOPLA/mass assignment confirmed with impact | UNVERIFIED | Not applicable]
+- Response Field Authorization: [Enforced | BOPLA exposure confirmed with impact | UNVERIFIED | Not applicable]
+- Role/Permission and Ownership/Tenant Binding: [State each independently as Enforced | Missing with evidence | UNVERIFIED]
 
 #### Unresolved Links & Unknowns
-- List any unresolved external calls, uninspected middleware handlers, microservice authorizations, or unverified database triggers as `UNKNOWN` or `UNVERIFIED`.
+- List each uninspected schema/resolver, DataLoader/cache, descriptor/registration, metadata interceptor, ORM/global-filter configuration, policy engine, token validator, or database control as `UNKNOWN` or `UNVERIFIED`, with the exact evidence needed next.
 ```

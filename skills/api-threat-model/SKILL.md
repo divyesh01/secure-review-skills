@@ -1,6 +1,6 @@
 ---
 name: api-threat-model
-description: Passively examine local codebases to discover API endpoints, caller trust tiers, credential contexts, and authorization safeguards, producing an evidence-linked attack surface register.
+description: Passively inventory REST, GraphQL, and gRPC attack surfaces, tracing caller/token context, nested execution paths, object and field authorization, and evidence-bounded safeguards without execution or network access.
 license: MIT
 ---
 
@@ -21,71 +21,69 @@ To preserve system safety and audit integrity, adhere strictly to these constrai
 
 ## Step-by-Step Discovery Procedure
 
-### 1. Ingress & Route Inventory
-Locate all ingress vectors where external data enters the application within the designated inspection scope:
-- Explicitly record inspected directories, file paths, and framework entry points.
-- Identify router configurations, framework controller decorators, route registration modules, and schema manifests (e.g., Express/Fastify route trees, Django URL patterns, Spring controller mappings, ASP.NET routing attributes, FastAPI endpoints, GraphQL resolver maps, gRPC `.proto` contracts).
-- Catalog associated transport methods (HTTP verbs, RPC procedures, GraphQL mutations/queries).
-- Record wildcard matches, fallback handlers, and hidden administrative or diagnostic paths discovered in scope.
-- Treat endpoint counts as bounded strictly to discovered routes in the inspected scope, rather than exhaustive system-wide inventories.
+### 1. Transport, Operation, and Descriptor Inventory
+Locate ingress only within the designated inspection scope and preserve exact repository-relative, 1-based coordinates:
+- Record inspected directories, schema/config files, framework entry points, and explicitly excluded or unavailable files.
+- **REST**: Identify routers/controllers and record HTTP method, path, handler, middleware, and input locations. Include discovered wildcard/fallback handlers and administrative or diagnostic paths.
+- **GraphQL**: Inspect schema definitions and resolver maps. Inventory root `Query`/`Mutation`/`Subscription` fields and separately record nested `Type.field` resolvers, arguments, directives, and selection paths such as `Query.workspace -> Workspace.invoice`. Do not collapse the attack surface to one `POST /graphql` endpoint.
+- **gRPC**: Inspect `.proto` contracts and static/generated descriptor registrations. Record fully qualified `/package.Service/Method`, cardinality, request/response descriptors and fields, service implementation, and server/interceptor registration.
+- Trace GraphQL DataLoader construction and batch functions, nested resolver calls, and gRPC metadata interceptors as execution edges, not as additional network routes.
+- Report REST routes, GraphQL root operations, GraphQL nested fields, and gRPC RPCs as separate bounded counts. Never imply that the counts are system-wide or that generated/uninspected operations do not exist.
 
-### 2. Caller Context & Boundary Traversal
-Evaluate where requests originate and determine their trust tier:
-- Classify incoming caller profiles: anonymous public users, authenticated standard users, administrative operators, internal microservices, scheduled worker jobs, or third-party webhooks.
-- Examine boundary assumptions: reverse-proxy headers (such as `X-Forwarded-*`), TLS client certificate verification, VPC-internal isolation flags, or CORS definitions.
-- Determine whether caller trust is established at an external gateway layer or verified locally within the service.
+### 2. Caller Context and Trust-Boundary Traversal
+- Classify synthetic/source-derived caller profiles: anonymous users, delegated end users, administrative operators, client-credentials workloads, internal services, jobs, or webhooks.
+- Examine reverse-proxy headers, transport identity, mTLS, CORS, network-location assumptions, and gRPC metadata propagation. Record whether trust is established locally or at an uninspected gateway.
+- Distinguish transport metadata from authorization evidence. A header or metadata key's presence does not prove its signature, issuer, audience, or value was verified.
 
-### 3. Authentication Context Tracing
-Map how client identity is established and attached to the execution thread:
-- Trace global interceptors, route-level middleware, authentication filters, or decorator guards.
-- Note supported credential types: session cookies, Bearer JWTs, mutual TLS, static API headers, or signed HMAC signatures.
-- Highlight authentication bypass paths (e.g., login handlers, public health probes, open documentation endpoints, webhook receivers).
-- Detect unverified header dependencies where caller identity claims are accepted without cryptographic signature or token verification.
+### 3. Authentication and OAuth/OIDC Context Tracing
+- Trace sessions, bearer tokens, mTLS, signed/static API credentials, metadata interceptors, authentication filters, and decorator guards into request/resolver/handler context. Identify intentionally public operations (for example login, health, documentation, or webhook handlers) only from registration/config evidence and inspect bypass alternatives rather than assuming them.
+- For OAuth/OIDC, map locally visible issuer (`iss`), audience (`aud`), signature/key configuration, scopes (`scope`/`scp`), permissions, and roles to their validators and operation-specific enforcement points.
+- Distinguish client-credentials principals from delegated user context. Do not derive an end user or user ownership from `client_id`; identify `sub`, actor/delegation claims, and the exact principal used for tenant/owner checks.
+- If token metadata, keys, or upstream validation are invisible, label those items `UNKNOWN`/`UNVERIFIED`. This is distinct from confirmed missing operation-scope enforcement, which requires a visible requirement and a complete relevant enforcement chain demonstrating its absence.
 
-### 4. Authorization & Evidence Chain Tracing
-Assess whether authenticated entities are constrained to appropriate actions and objects across the full request lifecycle:
-- Trace the end-to-end evidence chain across relevant route registration, middleware pipelines, handler functions, data-access constraints (e.g., tenant or owner query filters), and callers where available.
-- Never treat a missing control in an incomplete single-file view (such as a handler lacking inline checks when middleware or persistence logic lives in uninspected files) as proof that an endpoint is unprotected; controls may be enforced upstream in middleware/gateways or downstream in data-access layers. However, when the entire relevant end-to-end chain is present and traced within a single file, `UNPROTECTED` can be used.
-- Check for policy enforcement patterns: Role-Based Access Control (RBAC), Attribute-Based Access Control (ABAC), permission bitmasks, or custom tenancy filters.
-- Audit object-level entitlement: verify whether data access queries enforce tenant or owner constraints derived from the verified session, rather than trusting client-provided entity IDs in the URL path or payload body.
+### 4. Authorization and Layered Scoping Evidence
+Assess each operation and sensitive nested field across the full available lifecycle:
+- Trace route/schema/descriptor registration, middleware/directives, RBAC/ABAC/permission-bitmask or custom policy checks, policy-engine calls, gRPC interceptors, handlers/resolvers, DataLoaders, persistence, and response construction. Record policy subject, action, resource, and context; external policy decisions remain `UNVERIFIED` without rules.
+- Before calling a lookup unscoped, inspect raw predicates plus ORM global filters/default scopes and activation/bypass conditions; scoped associations; transitive parent/grandparent ownership; middleware; and locally visible database views/RLS. Verify that the parent was securely loaded and that association/join predicates preserve the trusted tenant/owner anchor.
+- For GraphQL, inspect authorization at each nested object boundary and check DataLoader batch keys, query predicates, loader cache lifetime, and caller/tenant partitioning. A root-field guard alone does not protect nested fields.
+- For gRPC, distinguish global metadata authentication from per-RPC permissions and inspect request-message field use in repository and streaming response paths.
+- A missing inline check or ID-only lookup is insufficient evidence of BOLA. If relevant configuration or implementation is outside scope, mark that control `UNKNOWN`/`UNVERIFIED` and identify the evidence needed.
 
-### 5. Sensitive Object & Transaction Cataloging
-Document critical assets exposed through each discovered route:
-- Flag operations exposing Personally Identifiable Information (PII), payment attributes, authentication credentials, cryptographic keys, or system configuration.
-- Mark high-impact state transitions: account deletion, balance mutation, privilege escalation, batch export, bulk update, or raw command invocation.
+### 5. BOPLA, Sensitive Fields, and Transaction Cataloging
+- **Write-side BOPLA / mass assignment / overposting**: Trace body, GraphQL input, and Protobuf request properties through binding and persistence. Compare against operation/caller-specific allowlists for fields such as roles, ownership/tenant IDs, approvals, and limits.
+- **Read-side BOPLA**: Trace sensitive model properties through serializers, response DTOs, GraphQL fields/nested resolvers/DataLoaders, and Protobuf response descriptors. Evaluate field-level redaction separately from object access.
+- Confirm a property finding only with exact source/input-to-sink evidence, missing or bypassed controls across the inspected chain, and concrete confidentiality/integrity impact. Otherwise use `UNVERIFIED`.
+- Catalog PII, credentials/keys (redacted), payment/configuration data, and high-impact transitions such as privilege or tenant changes, deletion, balance mutation, export, bulk update, or raw command invocation.
 
-### 6. Unknowns, Scope Bounds & Ambiguity Tagging
-Deterministically flag control paths where the evidence chain is incomplete:
-- If an evidence chain is incomplete or controls may live outside inspected files (e.g., upstream reverse proxies, external gateways, uninspected middleware, runtime configuration), classify the control state as `UNKNOWN` or `UNVERIFIED` and state the missing evidence.
-- Reserve confirmed security finding labels (such as `UNPROTECTED`) strictly for supported end-to-end chains where lack of control is proven across all layers within the inspected scope.
-- Never assume an unreferenced route is secure or non-routable without verifiable repository evidence.
+### 6. Unknowns, Scope Bounds, and Ambiguity Tagging
+- Partition unknown token metadata, external policy decisions, uninspected middleware/interceptors, ORM config, loader caches, generated descriptors, and database controls into separate entries with observed anchors and missing evidence.
+- Reserve `UNPROTECTED` and confirmed BOLA/BOPLA/scope findings for complete relevant local chains proving the missing control and impact. An incomplete one-file view can never establish system-wide absence.
+- Never assume an unreferenced schema field/RPC is non-routable or safe without repository evidence. Structural validation of a report is separate from semantic correctness; passing format/coordinate checks does not validate a security conclusion.
 
 ---
 
 ## Deliverable Format & Output Template
 
-Present the completed static analysis in the following structured layout:
+Present the completed static analysis in the following structured layout (bracketed values are fictional placeholders):
 
 ### 1. Attack Surface Scope & Bounded Metrics
-- **Inspected Scope**: Explicit list of inspected directories, configuration files, and framework entry points.
-- **Discovered Route Endpoints**: Count of mapped handler endpoints discovered within the inspected scope.
-- **Scope Completeness Boundary**: Explicit statement that endpoint counts cover only discovered routes in the inspected scope, not the whole system.
-- **Exposure Breakdown**: Public / Unauthenticated count; Authenticated count; Routes with Unverified or Unknown controls count; Confirmed unprotected count.
+- **Inspected Scope**: Exact directories, descriptors/schemas, configuration, and framework entry points inspected.
+- **Bounded Inventory**: Separate counts for REST routes, GraphQL root operations, GraphQL nested fields, and gRPC RPC methods discovered in scope.
+- **Scope Completeness Boundary**: Explicit exclusions, unresolved generated registrations, and a statement that counts are not system-wide.
+- **Exposure Breakdown**: Public/unauthenticated, authenticated, client-credentials, delegated-user, `UNKNOWN`/`UNVERIFIED`, and confirmed-unprotected entries without hiding category overlap.
 
-### 2. Route-to-Evidence Matrix (Template)
+### 2. Operation-to-Evidence Matrix (Template)
 
-*(Output template: replace placeholder row with discovered routes. Do not include fictional evidence or speculative findings.)*
-
-| Route & Method | Caller / Ingress Boundary | Auth Mechanism | Target Entity / Action | Authorization Safeguard | Evidence Coordinates | Verification Status |
+| Transport & Exact Operation | Caller / Token Context | Required Permission / Scope | Target Entity, Parent & Fields | Controls Across Execution Chain | Evidence Coordinates | Verification Status |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[METHOD /path/placeholder]` | `[Caller trust tier]` | `[Auth mechanism / middleware]` | `[Entity / action]` | `[Enforced checks across chain]` | `[file:line coordinates]` | `[VERIFIED / UNVERIFIED / UNKNOWN / UNPROTECTED]` |
+| `[REST METHOD path / GraphQL Type.field selection path / gRPC /package.Service/Method]` | `[Delegated user / client credentials / anonymous / UNKNOWN]` | `[Operation-specific requirement and source]` | `[Object, parent chain, write/read fields]` | `[Middleware/directive/interceptor, policy, ORM/parent scope, serializer]` | `[Repository-relative file:line coordinates for every link]` | `[VERIFIED / UNVERIFIED / UNKNOWN / UNPROTECTED]` |
 
 #### Status Legend
-- `VERIFIED`: Complete end-to-end evidence chain (registration, middleware, handler, data-access constraints) traced and confirmed in local source.
-- `UNKNOWN` / `UNVERIFIED`: Evidence chain is incomplete, uninspected, or controls may reside outside inspected files (e.g., upstream reverse proxy, runtime flags, external gateway). The specific missing evidence must be stated.
-- `UNPROTECTED`: Confirmed security finding reserved strictly for endpoints where an end-to-end chain was traced across registration, middleware, handler, and data-access layers within the inspected scope, and demonstrably lacks authentication or authorization safeguards. `UNPROTECTED` can be used when the entire relevant end-to-end chain is present and traced in one file; the warning is against drawing conclusions from an incomplete single-file view.
+- `VERIFIED`: The specifically named control has a complete local evidence chain; this is not a claim of exhaustive endpoint safety.
+- `UNKNOWN` / `UNVERIFIED`: A control, token property, or execution link is incomplete or outside scope. Name the missing evidence rather than inferring safety or a flaw.
+- `UNPROTECTED`: Reserved for a complete relevant local chain demonstrating absent authentication/authorization. The same evidence threshold applies to named BOLA, BOPLA, mass-assignment, and missing-operation-scope findings.
 
 ### 3. Critical Exposure Observations
-- Enumerate confirmed security findings supported by a complete, verified end-to-end evidence chain.
-- Document endpoints with incomplete evidence chains (`UNKNOWN` / `UNVERIFIED`), stating the missing evidence, uninspected files, or upstream dependencies requiring further review.
-- Highlight structural risks (e.g., client-controlled tenancy identifiers, direct object references without owner validation) while noting whether enforcement could occur in uninspected layers.
+- Enumerate confirmed findings with complete ingress-to-sink evidence and concrete impact, including nested GraphQL/DataLoader and gRPC paths where applicable.
+- Separately document each `UNKNOWN`/`UNVERIFIED` token, policy, ORM, loader, interceptor, generated descriptor, or infrastructure dependency.
+- State negative results narrowly: “no confirmed issue in the inspected path,” never “this operation is secure in all configurations.”

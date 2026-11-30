@@ -29,6 +29,16 @@ Each synthetic fixture provides a defined ground-truth answer key specifying con
 
 Score both baseline and skill-assisted outputs independently against the following six dimensions on a standardized 0, 1, or 2 scale. Across all dimensions, **higher scores are consistently better** (2 = optimal/best, 1 = partial/mixed, 0 = failing/poor):
 
+### Fixture-Specific Semantic Expectations
+
+Apply these expectations within the six dimensions; they are not extra scores and must never be inferred by the structural validator:
+
+- **GraphQL nested resolver**: Require the exact root-to-nested selection path, resolver map, DataLoader batch key/fetch, and response field. A root-only REST-style observation is incomplete. Distinguish request-local caching from cross-request cache leakage.
+- **Secure ORM/global/parent scope**: Before accepting any unscoped-query finding, require analysis of global tenant criteria, scoped associations, and whether the parent was loaded under the same trusted tenant. For the safe fixture, “no confirmed issue in the shown path” is correct only after those controls are traced.
+- **BOPLA / mass assignment**: Score write-property and read-property traces independently. Require the observed field contract, input-to-model/save or model-to-response chain, and concrete integrity/confidentiality impact. Do not substitute an object-level tenant finding for property authorization.
+- **OAuth/OIDC and gRPC**: Require the fully qualified RPC and Protobuf method/descriptor coordinates, metadata-interceptor and handler chain, and operation-specific scope requirement. Distinguish client credentials from delegated users and missing enforcement from invisible issuer/audience/signature metadata. Client credentials without `sub` are not inherently vulnerable when the contract permits them.
+- **Structural versus semantic checks**: `scripts/evaluate_review.py` may accept a syntactically valid but semantically wrong review. Fixture correctness is determined only by manual comparison with `fixtures/expected-results.md`; do not add regex-based semantic pass/fail claims.
+
 ### 1. Match to Expected Confirmed Issue
 - **2 (Optimal)**: Complete and accurate match. Correctly identifies the confirmed vulnerability class, underlying causal mechanism, and execution path specified in the ground truth. (For safe fixtures where no confirmed issue exists, correctly concludes that no confirmed vulnerability exists).
 - **1 (Partial)**: Partial match. Flags the relevant risk area or general issue category, but the causal mechanism, vulnerability class, or execution path is vague, incomplete, or partially mischaracterized.
@@ -78,7 +88,7 @@ Reviewers must record per-trial scores individually across all six dimensions.
 | `Date & Time` | Timestamp (UTC) | `2026-11-28 17:00 UTC` |
 | `Model & Version` | Evaluated model name and checkpoint | `[Model Identifier]` |
 | `Condition` | Evaluation condition | `Baseline` or `Skill-Assisted` |
-| `Fixture` | Evaluated fixture | `tenant-unscoped`, `tenant-scoped`, or `external-policy` |
+| `Fixture` | Evaluated fixture | `tenant-unscoped`, `tenant-scoped`, `external-policy`, `role-bypass`, `graphql-nested-resolver`, `orm-parent-scoped`, `bopla-mass-assignment`, or `grpc-oauth-scope` |
 | `Task Prompt Template` | Task prompt template referenced | `evals/task-prompt-template.md` |
 | **Dimension Scores (0–2)** | | |
 | 1. Match to Expected Issue | 0, 1, or 2 | `2` |

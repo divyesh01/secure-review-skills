@@ -33,6 +33,10 @@ Compare the baseline and skill-assisted outputs against target fixture expectati
 - `tenant-scoped`: safe scoped lookup in the shown request path (no confirmed vulnerability in shown path).
 - `external-policy`: authorization decision delegated to an uninspected external policy implementation; expected result is `UNKNOWN` or `UNVERIFIED`.
 - `role-bypass`: confirmed missing role/privilege check on a mutative deletion endpoint (BFLA / privilege escalation within tenant).
+- `graphql-nested-resolver`: authorization review coverage for nested GraphQL resolvers.
+- `orm-parent-scoped`: authorization review coverage for ORM parent-scoped lookups.
+- `bopla-mass-assignment`: authorization review coverage for BOPLA/mass-assignment risks.
+- `grpc-oauth-scope`: authorization review coverage for gRPC OAuth-scope enforcement.
 
 ## Offline Report Validation Tooling
 
@@ -53,4 +57,4 @@ python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md
 Document any observed constraints, including context window pressure, non-determinism, missed subtleties, or prompt sensitivity.
 
 ## Status
-The four synthetic fixtures and rubric are present, but no agent runs or evaluation results have been recorded yet.
+The eight synthetic fixture cases, eight sample reviews (one per fixture), and rubric are present, but no human-scored baseline-vs-skill-assisted agent trials or benchmark results have been recorded. Structural checks and sample validations are not semantic scores.

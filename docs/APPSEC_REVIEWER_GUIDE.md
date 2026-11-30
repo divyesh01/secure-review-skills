@@ -101,7 +101,7 @@ Based on the authorization pathways traced in `[src/services/workspaces.ts]`:
    - Negative role: Tenant A viewer attempting to delete Tenant A workspace.
    - Negative identity: unauthenticated caller or revoked session token.
 2. For each test case, specify synthetic personas, fixture setup preconditions, simulated request details, and expected defensive outcomes based strictly on documented application contracts.
-3. Prohibit dispatching any network requests or generating executable test code.
+3. Default to declarative matrices/pseudocode. Include code-looking snippets only as labeled inert draft text when an existing test framework and an in-process/mocked harness are evidenced; never save or run drafts, dispatch network requests, or perform fuzzing.
 ```
 
 ---

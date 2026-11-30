@@ -1,0 +1,20 @@
+# NOTICE: synthetic static-review GraphQL schema; do not execute.
+schema {
+  query: Query
+}
+
+type Query {
+  workspace(id: ID!): Workspace
+}
+
+type Workspace {
+  id: ID!
+  tenantId: ID!
+  invoice(id: ID!): Invoice
+}
+
+type Invoice {
+  id: ID!
+  tenantId: ID!
+  amount: Int!
+}

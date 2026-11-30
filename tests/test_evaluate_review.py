@@ -729,6 +729,34 @@ None
         self.assertEqual(errors, [])
         self.assertEqual(meta["fixture_context"]["status"], "manual_review_required")
 
+    def test_repository_sample_reviews_pass_structure_coordinates_and_fixture_context(self) -> None:
+        """All shipped samples pass structural checks; fixture semantics remain manual."""
+        repo_root = Path(__file__).resolve().parent.parent
+        sample_fixtures = {
+            "sample-tenant-unscoped-review.md": "tenant-unscoped",
+            "sample-tenant-scoped-review.md": "tenant-scoped",
+            "sample-role-bypass-review.md": "role-bypass",
+            "sample-external-policy-review.md": "external-policy",
+            "sample-graphql-nested-resolver-review.md": "graphql-nested-resolver",
+            "sample-orm-parent-scoped-review.md": "orm-parent-scoped",
+            "sample-bopla-mass-assignment-review.md": "bopla-mass-assignment",
+            "sample-grpc-oauth-scope-review.md": "grpc-oauth-scope",
+        }
+        for sample_name, fixture_name in sample_fixtures.items():
+            with self.subTest(sample=sample_name):
+                sample_path = repo_root / "evals" / "samples" / sample_name
+                content = sample_path.read_text(encoding="utf-8")
+                errors, metadata = evaluate_review.evaluate_review_content(
+                    content,
+                    repo_root=repo_root,
+                    fixture_name=fixture_name,
+                )
+                self.assertEqual(errors, [], f"Structural errors in {sample_name}: {errors}")
+                self.assertEqual(
+                    metadata["fixture_context"]["status"],
+                    "manual_review_required",
+                )
+
     # --- CLI Entrypoint Tests ---
 
     def test_cli_main_success_and_json(self) -> None:

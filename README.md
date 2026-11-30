@@ -2,7 +2,7 @@
 
 [![Validate](https://github.com/divyesh01/secure-review-skills/actions/workflows/validate.yml/badge.svg)](https://github.com/divyesh01/secure-review-skills/actions/workflows/validate.yml)
 
-Four passive skills for static API authorization review in local source code. They read target source files only; they do not run the target app or tests or send network traffic.
+Four passive skills for static API authorization review in local source code. They read target source files only; they do not run the target app or tests or send network traffic. Within the inspected source scope, their instructions cover REST, GraphQL, and gRPC paths, including nested resolvers and RPCs.
 
 ## Contents
 
@@ -88,7 +88,7 @@ References: [evals/rubric.md](evals/rubric.md), [evals/fixtures/expected-results
 
 - Source inspection only: skills analyze target source files; they do not run the target application or its tests, or send network traffic. Repo-local commands such as the evaluator are separate tooling.
 - Upstream defenses (gateways, proxies, identity providers) cannot be validated locally and must be marked `UNKNOWN` or `UNVERIFIED`.
-- Test planning is conceptual and does not produce executable tests or fuzzing.
+- Test planning defaults to declarative matrices/pseudocode. Code-looking snippets may be included only as labeled inert text when an existing test framework and an in-process/mocked harness are evidenced; drafts are never saved or run, and planning never involves live network traffic or fuzzing.
 - Review quality depends on the executing model's reasoning.
 - Explicit non-guarantees (not SAST, no vulnerability guarantee) and data-handling details: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md#explicit-non-guarantees-not-sast-no-vulnerability-guarantee-no-external-privacy-guarantee).
 

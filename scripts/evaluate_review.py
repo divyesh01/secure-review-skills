@@ -36,7 +36,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 # parentheses (so absolute paths are captured whole instead of being truncated into
 # a misleading relative fragment), followed by :line or #Lline and an optional range.
 COORDINATE_PATTERN = re.compile(
-    r"(?P<file>(?:[a-zA-Z]:)?[^`\n\r:<>|]+?\.(?:py|ts|js|go|java|cs|rb|php|rs|c|cpp|h|json|ya?ml|md))"
+    r"(?P<file>(?:[a-zA-Z]:)?[^`\n\r:<>|]+?\.(?:py|ts|js|go|java|cs|rb|php|rs|c|cpp|h|json|ya?ml|md|graphql|gql|graphqls|proto))"
     r"\s*(?::|#L)\s*"
     r"(?P<start>[^\s`,;)\-\]]+)"
     r"(?:\s*-\s*(?:L)?(?P<end>[^\s`,;)\-\]]*))?"
@@ -49,6 +49,10 @@ KNOWN_FIXTURES: tuple[str, ...] = (
     "tenant-scoped",
     "external-policy",
     "role-bypass",
+    "graphql-nested-resolver",
+    "orm-parent-scoped",
+    "bopla-mass-assignment",
+    "grpc-oauth-scope",
 )
 
 

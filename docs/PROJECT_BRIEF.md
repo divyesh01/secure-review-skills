@@ -44,7 +44,7 @@ Modern web APIs frequently encounter broken object-level authorization (BOLA) an
 
 ### What It Does NOT Do
 - **Does NOT execute target code**: Never executes application scripts, compiles binaries, or starts runtime containers.
-- **Does NOT execute tests**: Formulates conceptual test matrices; never runs unit test runners, integration suites, or fuzzers.
+- **Does NOT execute tests**: Formulates declarative/pseudocode test matrices by default. Code-looking snippets may be included only as labeled inert draft text when an existing test framework and an in-process/mocked harness are evidenced; drafts are never written to files or run. The planner never runs unit test runners, integration suites, or fuzzers.
 - **Does NOT dispatch network traffic**: Never generates HTTP requests, probes live endpoints, or interacts with remote services.
 - **Does NOT modify source files**: Never mutates target code, applies automated refactorings, or generates unilateral patches.
 - **Does NOT inspect invisible upstream tiers**: Cannot verify external API gateways, reverse proxies, cloud IAM policies, or third-party auth services not present in the local source tree.
@@ -77,10 +77,10 @@ Unlike typical security prompts that incentivize assistants to produce definitiv
 The v0.1 release focuses on establishing a reproducible local baseline and then validating it through remote CI, agent-host trials, and external feedback:
 
 - [x] **Four Workflows**: Complete `SKILL.md` definitions in `skills/` conforming to the Agent Skills Specification.
-- [x] **Synthetic Evaluation Fixtures**: Three isolated Python fixtures (`tenant-unscoped`, `tenant-scoped`, `external-policy`) with ground truth.
+- [x] **Synthetic Evaluation Fixtures**: Eight isolated synthetic fixtures (`tenant-unscoped`, `tenant-scoped`, `external-policy`, `role-bypass`, `graphql-nested-resolver`, `orm-parent-scoped`, `bopla-mass-assignment`, `grpc-oauth-scope`) with ground truth.
 - [x] **Evaluation Protocol & Rubric**: Standardized task prompt template and six-dimension 0/1/2 evaluation rubric.
 - [x] **Metadata & Link Validator**: Zero-dependency Python standard-library validator (`scripts/validate_skills.py`).
-- [x] **Comprehensive Test Suite**: 27 passing unit tests (`tests/test_validate_skills.py`).
+- [x] **Comprehensive Test Suite**: 68 tests run, 67 passed, 1 skipped (Windows symlink test).
 - [x] **CI Configuration**: Least-privilege GitHub Actions workflow (`.github/workflows/validate.yml`).
 - [x] **Open Source Licensing**: Permissive MIT License and contributing standards.
 - [x] **Public Pre-Release Repository**: Created [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills) and pushed `main` at commit `886e502`.
