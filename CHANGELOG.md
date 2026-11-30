@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Update the readiness snapshot with the successful Ubuntu/macOS/Windows CI run for commit `0449298`.
 - Add **First-Visitor Audit: Ten Project Rules** section to `docs/RELEASE_READINESS.md` with evidence-grounded statuses and gaps; no code changes.
 - Documentation correction in `README.md` and `CHANGELOG.md`: clarify `gh` skill installation guidance — recommend `gh` 2.102.0+ for `gh skill search` due to argument-injection advisory GHSA-qcwj-mr2r-2cx7 affecting interactive search in 2.90.0–2.101.0; note `gh skill preview` and `gh skill install` are unaffected; skills are unverified public preview; always preview before install; link official manual and advisory. No code changes.
 - Update release-readiness documentation to reflect verified code baseline at commit `6d638bdcbc056cf828be25c1645cc46a70452e60` with GitHub Actions run `46499103977` passing on Ubuntu/macOS/Windows; clarify Step 8 runtime status (supplemental OpenCode offline structural smoke/skill discovery check passed, officially supported Codex/Claude/Copilot hosts unverified); reference open independent tester request in issue #1; no v0.1.0 tag or release exists.
