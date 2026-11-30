@@ -4,6 +4,10 @@
 
 Four passive skills for static API authorization review in local source code. They read target source files only; they do not run the target app or tests or send network traffic. Within the inspected source scope, their instructions cover REST, GraphQL, and gRPC paths, including nested resolvers and RPCs.
 
+<p align="center">
+  <img src="assets/social-preview.png" alt="Authorization review, backed by evidence — four passive skills for local API source review with no live traffic." width="1280">
+</p>
+
 If these skills are useful to you, consider starring this repository.
 
 ## Contents
