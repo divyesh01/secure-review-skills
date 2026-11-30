@@ -22,6 +22,9 @@ Covers:
 - Deterministic race simulation: an empty destination appearing after preflight
   but before the exclusive final reservation fails the install (no overwrite)
   and the empty destination remains intact
+- --check mode: reports MISSING / OK / STALE / INVALID per skill, writes nothing,
+  exits 0 only when every requested skill is installed, valid, and identical to
+  the repository source; --check and --dry-run are mutually exclusive
 
 All tests construct temporary directories and never alter the repository's own
 skills/ directory or execute installed content.
@@ -460,6 +463,333 @@ class TestFailureInjection(unittest.TestCase):
                 p for p in project_dir.iterdir() if p.name.startswith(".install-skills-staging-")
             ]
             self.assertEqual(staging_leftovers, [], "staging area must be cleaned up")
+
+
+class TestCheckMode(unittest.TestCase):
+    """--check inspects a destination, writes nothing, and exits nonzero unless
+    every requested skill is installed, valid, and identical to the repo source."""
+
+    def create_junction(self, link: Path, target: Path) -> None:
+        if os.name != "nt" or not (
+            hasattr(Path, "is_junction") or hasattr(os.path, "isjunction")
+        ):
+            self.skipTest("Windows junction inspection is unavailable on this platform")
+        result = subprocess.run(
+            ["cmd.exe", "/c", "mklink", "/J", str(link), str(target)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            self.skipTest(f"platform cannot create a junction: {result.stderr or result.stdout}")
+        self.assertTrue(install_skills.is_symlink_or_junction(link))
+
+    def test_link_check_detects_reparse_attribute_fallback(self) -> None:
+        """Older Python versions still reject Windows reparse points safely."""
+        path = Path("mocked-reparse-point")
+        with (
+            mock.patch.object(Path, "is_symlink", return_value=False),
+            mock.patch.object(Path, "is_junction", return_value=False, create=True),
+            mock.patch.object(os.path, "isjunction", return_value=False, create=True),
+            mock.patch.object(
+                Path,
+                "lstat",
+                return_value=mock.Mock(st_file_attributes=0x400),
+            ),
+        ):
+            self.assertTrue(install_skills.is_symlink_or_junction(path))
+
+    def test_check_on_empty_destination_reports_missing_and_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, stdout, stderr = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir), "--check"]
+            )
+            self.assertEqual(code, 1)
+            for name in DEFAULT_EXPECTED_SKILLS:
+                self.assertIn(f"MISSING  {name}", stdout)
+            self.assertIn("Not all requested skills", stdout)
+            self.assertFalse((project_dir / ".agents" / "skills").exists(), "--check must not create anything")
+
+    def test_check_after_full_install_reports_ok_and_exits_zero(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, _, stderr = run_main(["--host", "codex", "--project-dir", str(project_dir)])
+            self.assertEqual(code, 0, msg=stderr)
+            code, stdout, stderr = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir), "--check"]
+            )
+            self.assertEqual(code, 0, msg=stderr)
+            for name in DEFAULT_EXPECTED_SKILLS:
+                self.assertIn(f"OK       {name}", stdout)
+            self.assertIn("up to date", stdout)
+
+    def test_check_subset_with_skill_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, _, stderr = run_main(
+                ["--host", "claude", "--project-dir", str(project_dir),
+                 "--skill", "authorization-review"]
+            )
+            self.assertEqual(code, 0, msg=stderr)
+            code, stdout, _ = run_main(
+                ["--host", "claude", "--project-dir", str(project_dir),
+                 "--skill", "authorization-review", "--check"]
+            )
+            self.assertEqual(code, 0)
+            self.assertIn("OK       authorization-review", stdout)
+            self.assertNotIn("api-threat-model", stdout)
+
+    def test_check_detects_stale_installed_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, _, stderr = run_main(["--host", "codex", "--project-dir", str(project_dir)])
+            self.assertEqual(code, 0, msg=stderr)
+            installed = project_dir / ".agents" / "skills" / "authorization-review" / "SKILL.md"
+            installed.write_text(installed.read_text(encoding="utf-8") + "\n# tampered\n", encoding="utf-8")
+            code, stdout, _ = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir), "--check"]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("STALE    authorization-review", stdout)
+            # Tampered content was not overwritten by --check
+            self.assertIn("# tampered", installed.read_text(encoding="utf-8"))
+
+    def test_check_detects_invalid_installed_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, _, stderr = run_main(["--host", "codex", "--project-dir", str(project_dir)])
+            self.assertEqual(code, 0, msg=stderr)
+            skill_file = project_dir / ".agents" / "skills" / "api-threat-model" / "SKILL.md"
+            skill_file.write_text("corrupted, no frontmatter", encoding="utf-8")
+            code, stdout, _ = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir), "--check"]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("INVALID  api-threat-model", stdout)
+            self.assertIn("failed validation", stdout)
+
+    def test_check_and_dry_run_are_mutually_exclusive(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            with self.assertRaises(SystemExit) as ctx:
+                run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir),
+                     "--check", "--dry-run"]
+                )
+            self.assertEqual(ctx.exception.code, 2)
+
+    def test_refusal_error_points_to_check_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            skills_root = project_dir / ".agents" / "skills"
+            (skills_root / "authorization-review").mkdir(parents=True)
+            code, _, stderr = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir),
+                 "--skill", "authorization-review"]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("refusing to overwrite", stderr)
+            self.assertIn("--check", stderr)
+
+    def test_check_detects_symlinked_skills_root(self) -> None:
+        """--check must detect when skills_root path traverses a symlink."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_dir = tmp_path / "proj"
+            project_dir.mkdir()
+            real_skills = tmp_path / "real-skills"
+            real_skills.mkdir()
+            linked = project_dir / ".agents" / "skills"
+            linked.parent.mkdir(parents=True)
+            try:
+                os.symlink(real_skills, linked)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"platform cannot create symlinks: {exc}")
+
+            # Pre-create a skill in the real location to avoid MISSING noise
+            (real_skills / "authorization-review").mkdir(parents=True)
+            (real_skills / "authorization-review" / "SKILL.md").write_text(
+                "---\nname: authorization-review\ndescription: test\n---\n",
+                encoding="utf-8",
+            )
+
+            code, stdout, stderr = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir), "--check"]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("symlink", stdout.lower())
+            self.assertIn("INVALID", stdout)
+
+    def test_check_detects_symlinked_skill_path(self) -> None:
+        """--check must detect when an individual skill path traverses a symlink."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_dir = tmp_path / "proj"
+            project_dir.mkdir()
+            skills_root = project_dir / ".agents" / "skills"
+            skills_root.mkdir(parents=True)
+
+            real_skill = tmp_path / "real-auth"
+            real_skill.mkdir()
+            (real_skill / "SKILL.md").write_text(
+                "---\nname: authorization-review\ndescription: test\n---\n",
+                encoding="utf-8",
+            )
+            linked_skill = skills_root / "authorization-review"
+            try:
+                os.symlink(real_skill, linked_skill)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"platform cannot create symlinks: {exc}")
+
+            code, stdout, stderr = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir), "--check"]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("symlink", stdout.lower())
+            self.assertIn("INVALID  authorization-review", stdout)
+
+    def test_check_rejects_traversal_skill_name_before_inspection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            with (
+                mock.patch.object(install_skills, "first_symlinked_component") as symlink_check,
+                mock.patch.object(install_skills, "validate_skill_dir") as validator,
+                mock.patch.object(install_skills, "dir_fingerprint") as fingerprint,
+            ):
+                code, stdout, _ = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir),
+                     "--skill", "..\\..\\outside", "--check"]
+                )
+            self.assertEqual(code, 1)
+            self.assertIn("INVALID", stdout)
+            symlink_check.assert_not_called()
+            validator.assert_not_called()
+            fingerprint.assert_not_called()
+
+    def test_check_symlinked_parent_is_rejected_before_read(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            fake_link = project_dir / ".agents"
+            with (
+                mock.patch.object(
+                    install_skills,
+                    "first_symlinked_component",
+                    return_value=fake_link,
+                ) as symlink_check,
+                mock.patch.object(install_skills, "validate_skill_dir") as validator,
+                mock.patch.object(install_skills, "dir_fingerprint") as fingerprint,
+            ):
+                code, stdout, _ = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir),
+                     "--skill", "authorization-review", "--check"]
+                )
+            self.assertEqual(code, 1)
+            self.assertIn("symlink", stdout.lower())
+            self.assertEqual(symlink_check.call_count, 1)
+            validator.assert_not_called()
+            fingerprint.assert_not_called()
+
+    def test_check_detects_extra_empty_directory_as_stale(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, _, stderr = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir),
+                 "--skill", "authorization-review"]
+            )
+            self.assertEqual(code, 0, msg=stderr)
+            installed = project_dir / ".agents" / "skills" / "authorization-review"
+            (installed / "unexpected-empty-directory").mkdir()
+            code, stdout, _ = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir),
+                 "--skill", "authorization-review", "--check"]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("STALE    authorization-review", stdout)
+
+    def test_check_detects_symlink_without_reading_target(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project_dir = root / "proj"
+            project_dir.mkdir()
+            code, _, stderr = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir),
+                 "--skill", "authorization-review"]
+            )
+            self.assertEqual(code, 0, msg=stderr)
+            installed = project_dir / ".agents" / "skills" / "authorization-review"
+            target = root / "outside.txt"
+            target.write_text("must never be followed", encoding="utf-8")
+            link = installed / "outside-link.txt"
+            try:
+                os.symlink(target, link)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"platform cannot create symlinks: {exc}")
+
+            original_read_bytes = Path.read_bytes
+            read_paths: list[Path] = []
+
+            def guarded_read_bytes(path: Path) -> bytes:
+                read_paths.append(path)
+                if path == link:
+                    raise AssertionError("fingerprinting followed a symlink target")
+                return original_read_bytes(path)
+
+            with mock.patch.object(Path, "read_bytes", guarded_read_bytes):
+                code, stdout, _ = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir),
+                     "--skill", "authorization-review", "--check"]
+                )
+            self.assertEqual(code, 1)
+            self.assertIn("INVALID  authorization-review", stdout)
+            self.assertNotIn(link, read_paths)
+
+    def test_check_rejects_windows_junctioned_skills_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project_dir = root / "project"
+            project_dir.mkdir()
+            real_agents = root / "real-agents"
+            real_skill_root = real_agents / "skills"
+            real_skill_root.mkdir(parents=True)
+            shutil.copytree(REPO_ROOT / "skills" / "authorization-review", real_skill_root / "authorization-review")
+            junction = project_dir / ".agents"
+            self.create_junction(junction, real_agents)
+
+            with (
+                mock.patch.object(install_skills, "dir_fingerprint") as fingerprint,
+                mock.patch.object(install_skills, "validate_skill_dir") as validator,
+            ):
+                code, stdout, _ = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir),
+                     "--skill", "authorization-review", "--check"]
+                )
+            self.assertEqual(code, 1)
+            self.assertIn("junction", stdout.lower())
+            fingerprint.assert_not_called()
+            validator.assert_not_called()
+
+    def test_dir_fingerprint_does_not_walk_into_windows_junction(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "skill"
+            root.mkdir()
+            external = Path(tmp) / "outside"
+            external.mkdir()
+            (external / "sentinel.txt").write_text("outside", encoding="utf-8")
+            self.create_junction(root / "external-dir", external)
+            fingerprint = install_skills.dir_fingerprint(root)
+            self.assertIn("external-dir", fingerprint)
+            self.assertTrue(fingerprint["external-dir"].startswith("link:"))
+            self.assertNotIn("external-dir/sentinel.txt", fingerprint)
 
 
 if __name__ == "__main__":

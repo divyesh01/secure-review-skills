@@ -34,13 +34,21 @@ Documented host paths (README.md Compatibility table):
     codex:   project <project-dir>/.agents/skills/<name>/   user ~/.agents/skills/<name>/
     claude:  project <project-dir>/.claude/skills/<name>/   user ~/.claude/skills/<name>/
     copilot: project <project-dir>/.github/skills/<name>/   user ~/.copilot/skills/<name>/
+
+--check inspects a destination without writing anything: it reports each
+selected skill as OK (installed, passes validation, and matches this
+repository's source), STALE (installed but differs from this repository),
+INVALID (present but fails validation), or MISSING, and exits nonzero unless
+every requested skill is OK.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -89,18 +97,40 @@ def destination_root(host: str, project_dir: str | None, user: bool) -> tuple[Pa
     return base, skills_root
 
 
+def is_symlink_or_junction(path: Path) -> bool:
+    """Return whether path is a symbolic link or a Windows reparse point."""
+    if path.is_symlink():
+        return True
+    is_junction = getattr(path, "is_junction", None)
+    if callable(is_junction) and is_junction():
+        return True
+    isjunction = getattr(os.path, "isjunction", None)
+    if callable(isjunction) and isjunction(path):
+        return True
+
+    # Path.is_junction() and os.path.isjunction() are unavailable on older
+    # Python versions. On Windows, conservatively reject any reparse point
+    # rather than risk traversing an unrecognized redirected path.
+    try:
+        attributes = getattr(path.lstat(), "st_file_attributes", 0)
+    except OSError:
+        return False
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(attributes & reparse_flag)
+
+
 def first_symlinked_component(base: Path, leaf: Path) -> Path | None:
-    """Return the first symlink on the path from base to leaf (inclusive)."""
+    """Return the first symlink or junction on the path from base to leaf."""
     try:
         rel = leaf.relative_to(base)
     except ValueError:
         return None
     current = base
-    if current.is_symlink():
+    if is_symlink_or_junction(current):
         return current
     for part in rel.parts:
         current = current / part
-        if current.is_symlink():
+        if is_symlink_or_junction(current):
             return current
     return None
 
@@ -141,10 +171,13 @@ def preflight_skill(
 
     dest_dir = skills_root / name
     if os.path.lexists(dest_dir):
-        errors.append(f"Destination already exists (refusing to overwrite): {dest_dir}")
+        errors.append(
+            f"Destination already exists (refusing to overwrite): {dest_dir} "
+            "(run the installer with --check to inspect what is already installed)"
+        )
     symlinked = first_symlinked_component(base, dest_dir)
     if symlinked is not None:
-        errors.append(f"Destination path traverses a symlink (rejected): {symlinked}")
+        errors.append(f"Destination path traverses a symlink or junction (rejected): {symlinked}")
 
     return source_dir, dest_dir, errors
 
@@ -185,12 +218,147 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         metavar="NAME",
         help=f"Skill to install (repeatable); default: all of {', '.join(DEFAULT_EXPECTED_SKILLS)}",
     )
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--dry-run",
         action="store_true",
         help="Preflight and report what would be installed without writing any files",
     )
+    mode.add_argument(
+        "--check",
+        action="store_true",
+        help=(
+            "Inspect the destination without writing anything: report each selected "
+            "skill as OK / STALE / INVALID / MISSING and exit nonzero unless every "
+            "requested skill is installed, valid, and identical to this repository"
+        ),
+    )
     return parser.parse_args(argv)
+
+
+def dir_fingerprint(root: Path) -> dict[str, str]:
+    """Describe every entry without following symlinks, hashing regular files."""
+    fingerprint: dict[str, str] = {}
+    if is_symlink_or_junction(root) or not root.is_dir():
+        raise OSError(f"Cannot fingerprint a missing or linked directory: {root}")
+
+    def raise_walk_error(error: OSError) -> None:
+        raise error
+
+    for current, dirnames, filenames in os.walk(
+        root, topdown=True, onerror=raise_walk_error, followlinks=False
+    ):
+        current_path = Path(current)
+        dirnames.sort()
+        filenames.sort()
+
+        # os.walk follows Windows junctions even with followlinks=False, so
+        # detect and remove every linked directory before the next iteration.
+        for name in list(dirnames):
+            path = current_path / name
+            relative = path.relative_to(root).as_posix()
+            if is_symlink_or_junction(path):
+                fingerprint[relative] = f"link:{os.readlink(path)}"
+                dirnames.remove(name)
+            else:
+                fingerprint[relative] = "directory"
+
+        for name in filenames:
+            path = current_path / name
+            relative = path.relative_to(root).as_posix()
+            if is_symlink_or_junction(path):
+                fingerprint[relative] = f"link:{os.readlink(path)}"
+            elif path.is_file():
+                digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                fingerprint[relative] = f"file:{digest}"
+            else:
+                fingerprint[relative] = "other"
+    return fingerprint
+
+
+def check_installation(
+    selected: Sequence[str],
+    base: Path,
+    skills_root: Path,
+) -> int:
+    """Report the installed state of each selected skill at skills_root.
+
+    Writes nothing. Exits 0 only if every selected skill is installed, passes
+    validation, and is byte-identical to the repository source.
+    """
+    print(f"Checking destination: {skills_root}")
+    print(f"Source root: {SOURCE_ROOT}")
+
+    invalid_names = [name for name in selected if name not in DEFAULT_EXPECTED_SKILLS]
+    if invalid_names:
+        for name in invalid_names:
+            print(f"INVALID  {name!r}: not one of the supported skill names")
+        return 1
+
+    symlinked = first_symlinked_component(base, skills_root)
+    if symlinked is not None:
+        print(f"INVALID  (skills_root): destination path traverses a symlink or junction: {symlinked}")
+        return 1
+
+    all_ok = True
+    for name in selected:
+        source_dir = SOURCE_ROOT / name
+        dest_dir = skills_root / name
+        symlinked = first_symlinked_component(base, dest_dir)
+        if symlinked is not None:
+            print(f"INVALID  {name}: destination path traverses a symlink or junction: {symlinked}")
+            all_ok = False
+            continue
+
+        if not os.path.lexists(dest_dir):
+            print(f"MISSING  {name}: not installed at {dest_dir}")
+            all_ok = False
+            continue
+        if not dest_dir.is_dir():
+            print(f"INVALID  {name}: destination is not a directory: {dest_dir}")
+            all_ok = False
+            continue
+
+        try:
+            installed_fingerprint = dir_fingerprint(dest_dir)
+        except OSError as exc:
+            print(f"INVALID  {name}: could not inspect installed contents: {exc}")
+            all_ok = False
+            continue
+
+        if any(value.startswith("link:") for value in installed_fingerprint.values()):
+            print(f"INVALID  {name}: installed skill contains a symlink or junction")
+            all_ok = False
+            continue
+
+        errors = validate_skill_dir(dest_dir)
+        if errors:
+            print(f"INVALID  {name}: installed copy at {dest_dir} failed validation:")
+            for err in errors:
+                print(f"  {err}")
+            all_ok = False
+            continue
+
+        try:
+            source_fingerprint = dir_fingerprint(source_dir)
+        except OSError as exc:
+            print(f"INVALID  {name}: could not inspect repository source: {exc}")
+            all_ok = False
+            continue
+
+        if source_fingerprint == installed_fingerprint:
+            print(f"OK       {name}: installed at {dest_dir} (valid, matches this repository)")
+        else:
+            print(
+                f"STALE    {name}: installed at {dest_dir} but differs from this repository; "
+                "delete that folder yourself and re-run the install (the installer never overwrites)"
+            )
+            all_ok = False
+    if all_ok:
+        print(f"All {len(selected)} requested skill(s) installed and up to date at {skills_root}")
+        return 0
+    print(f"Not all requested skills are installed and up to date at {skills_root}")
+    return 1
 
 
 def populate_reserved_dir(staged_dir: Path, dest_dir: Path) -> None:
@@ -225,6 +393,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not SOURCE_ROOT.is_dir():
         sys.stderr.write(f"ERROR: Source skills directory not found: {SOURCE_ROOT}\n")
         return 1
+
+    if args.check:
+        return check_installation(selected, base, skills_root)
 
     # Preflight every selected name, source directory, and destination before writing.
     plan: list[tuple[str, Path, Path]] = []

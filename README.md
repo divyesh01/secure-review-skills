@@ -54,6 +54,14 @@ Or install a subset by repeating `--skill`:
 python /path/to/secure-review-skills/scripts/install_skills.py --host codex --project-dir /path/to/my-project --skill authorization-review --skill evidence-based-findings
 ```
 
+Verify what is installed at a destination — and whether each installed copy is valid and still matches this repository — with `--check` (writes nothing):
+
+```bash
+python /path/to/secure-review-skills/scripts/install_skills.py --host codex --project-dir /path/to/my-project --check
+```
+
+`--check` reports each skill as `OK` (installed, valid, matches the repository), `STALE` (installed but differs from this repository), `INVALID` (present but fails validation), or `MISSING`, and exits nonzero unless every requested skill is `OK`. The never-overwrite refusal error points here, so after a refused install you can see exactly what is in place; to update a `STALE` skill, delete that skill folder yourself and re-run the install.
+
 Manual alternative — copy complete skill folders from the cloned skills repository into your project's host skills directory yourself:
 
 ```bash

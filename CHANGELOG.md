@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `--check` mode to `scripts/install_skills.py`: inspect a host destination without writing, reporting each skill as `OK` / `STALE` / `INVALID` / `MISSING` (validated and hash-compared against the repository source), and point the never-overwrite refusal error at `--check`.
 - Clarify installation and preview guidance, update the release checklist after CI passed, and complete the tester feedback instructions.
 - Add comprehensive Application Security Reviewer Guide and prompt cookbook (`docs/APPSEC_REVIEWER_GUIDE.md`) covering 5 practical review scenarios (PR diff review, multi-tenant BOLA deep-dive, BFLA audit, external policy triage, QA test planning).
 - Add deterministic offline review evaluator tool (`scripts/evaluate_review.py`) validating structural integrity, coordinate syntax and disk bounds, epistemic discipline, and providing optional fixture context for manual rubric review.
