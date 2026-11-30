@@ -39,6 +39,8 @@ All conceptual, architectural, and procedural skill deliverables are fully imple
 ### Step 4: Repository Structure, MIT License & Public Pre-Release Repo (`DONE`)
 The local layout, MIT license, contribution/security guidance, and changelog are in place. The public repository [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills) exists; commit `6d638bdcbc056cf828be25c1645cc46a70452e60` is the verified release-candidate code baseline (verified 2026-11-30).
 
+**Discoverability Metadata Evidence (2026-11-30)**: `PARTIAL`. The repository is public, MIT-licensed, has its description set, and carries 16 relevant topics. The social-preview image (`assets/social-preview.png`, 1280px wide, referenced in `README.md:10`) exists in the repo but is **not yet uploaded** in GitHub Settings > General > Social preview; the settings UI still shows only an upload prompt. No tags or releases exist; v0.1.0 remains pending earlier gates (paired human evaluation, supported-host runtime verification, external tester feedback).
+
 ### Step 6: Synthetic Evaluation Fixtures & Agent Trials (`PARTIAL`)
 The evaluation infrastructure was published to `main` at `5a28cfd` under `evals/`:
 - **Fixtures (nine)**: `tenant-unscoped/route.py` (missing tenant predicate), `tenant-scoped/route.py` (properly scoped lookup), `external-policy/route.py` (external engine requiring `UNKNOWN`), and `role-bypass/route.py` (role check applied inconsistently across actions); additional cases are `graphql-nested-resolver`, `orm-parent-scoped`, `bopla-mass-assignment`, `grpc-oauth-scope`, and `tenant-diff-scoped` (see `evals/fixtures/` for the authoritative list).
