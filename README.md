@@ -16,11 +16,43 @@ Four passive skills for static API authorization review in local source code. Th
 
 ## Quick start
 
-Copy complete skill folders into your host's skills directory:
+Install all four skills into your host's documented skill directory with the bundled installer (Python standard library only, no network access, no target code executed). Run it from the cloned skills repository root (or use the script's full path), and point `--project-dir` at the project you want the skills installed into:
 
 ```bash
-mkdir -p .claude/skills
-cp -r skills/authorization-review .claude/skills/
+python /path/to/secure-review-skills/scripts/install_skills.py --host codex --project-dir /path/to/my-project
+```
+
+Or install user-wide for all projects with `--user`:
+
+```bash
+python /path/to/secure-review-skills/scripts/install_skills.py --host codex --user
+```
+
+This installs all four skills (`api-threat-model`, `authorization-review`, `evidence-based-findings`, `security-test-planner`) into the exact destination paths for the chosen host and scope:
+
+| Host (`--host`) | Project scope (`--project-dir .`) | User-wide scope (`--user`) |
+| --- | --- | --- |
+| `codex` | `./.agents/skills/<skill-name>/` | `~/.agents/skills/<skill-name>/` |
+| `claude` | `./.claude/skills/<skill-name>/` | `~/.claude/skills/<skill-name>/` |
+| `copilot` | `./.github/skills/<skill-name>/` | `~/.copilot/skills/<skill-name>/` |
+
+The installer never overwrites: if any destination already exists, it refuses and writes nothing. Each destination is reserved with an exclusive directory creation, so a destination that appears concurrently during installation is also refused (never replaced) and any already-installed skills are reported; a copy failure can leave a clearly reported partial destination, which the installer never deletes automatically. Preview the exact copies first with a dry run (writes no files):
+
+```bash
+python /path/to/secure-review-skills/scripts/install_skills.py --host codex --project-dir /path/to/my-project --dry-run
+```
+
+Or install a subset by repeating `--skill`:
+
+```bash
+python /path/to/secure-review-skills/scripts/install_skills.py --host codex --project-dir /path/to/my-project --skill authorization-review --skill evidence-based-findings
+```
+
+Manual alternative — copy complete skill folders from the cloned skills repository into your project's host skills directory yourself:
+
+```bash
+mkdir -p /path/to/my-project/.agents/skills
+cp -r /path/to/secure-review-skills/skills/authorization-review /path/to/secure-review-skills/skills/api-threat-model /path/to/secure-review-skills/skills/security-test-planner /path/to/secure-review-skills/skills/evidence-based-findings /path/to/my-project/.agents/skills/
 ```
 
 Or use GitHub CLI (`gh` 2.90.0+, public preview; preview first):
@@ -37,10 +69,23 @@ gh skill install divyesh01/secure-review-skills authorization-review --agent cod
 
 See GitHub's [agent skills installation guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) for current CLI requirements and supported hosts.
 
+These are documented install paths only; runtime host compatibility is explicitly unverified and no benchmark results are published (see [Compatibility](#compatibility)).
+
 Review each `SKILL.md` before loading it. Validate repository metadata and fixtures:
 
 ```bash
 python scripts/validate_skills.py --check-fixtures
+```
+
+First use — paste this one prompt into your host with all four skills installed to review your own code or diff:
+
+```text
+Review my own code with all four installed skills applied to my current changes (git diff plus the changed files under <path-to-my-project>):
+1. api-threat-model: inventory ingress endpoints, handlers, and trust boundaries.
+2. authorization-review: trace request paths and tenant/object scoping on those endpoints.
+3. security-test-planner: produce a non-executed authorization test matrix for the risky paths.
+4. evidence-based-findings: report findings partitioned by confidence, each with exact file:line evidence, and mark any uninspected middleware or policy engine UNVERIFIED.
+Expected structured output: an endpoint inventory, finding candidates with file:line citations, a scenario test matrix, and a final structured report.
 ```
 
 ## Skills

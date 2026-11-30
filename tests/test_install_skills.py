@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""
+Unit tests for scripts/install_skills.py.
+
+Covers:
+- All 3 host path maps (codex, claude, copilot) in both project and user scope
+- Four-skill default install, with every copied skill re-validated via validate_skill_dir
+- Repeated selective --skill flags (deduplicated subset install)
+- Unknown skill name: exit 1 with no writes
+- --dry-run: exit 0 with no writes
+- Existing destination refused: sentinel untouched, other selected skills not installed
+- Destination path traversing a symlink refused (skipped if the platform cannot create symlinks)
+- Symlinked-path detection ordering: the check on skills_root runs before any skills_root
+  creation (deterministic mock-based test; no real symlink required)
+- CLI invocation from a cwd outside the repository checkout (subprocess)
+- Injected staged-copy validation failure: CLI reports no success, explains the
+  failure on stderr, and no final skill destination remains (staging cleanup)
+- Injected copy-stage error: CLI returns nonzero and no final destinations remain
+- Injected mid-populate failure: CLI returns nonzero, reports the exact partial
+  destination and exactly which skills are already installed; pre-existing user
+  data is never deleted or overwritten
+- Deterministic race simulation: an empty destination appearing after preflight
+  but before the exclusive final reservation fails the install (no overwrite)
+  and the empty destination remains intact
+
+All tests construct temporary directories and never alter the repository's own
+skills/ directory or execute installed content.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+# Add scripts directory to sys.path to allow importing install_skills
+SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import install_skills  # noqa: E402
+from validate_skills import DEFAULT_EXPECTED_SKILLS, validate_skill_dir  # noqa: E402
+
+REPO_ROOT = SCRIPTS_DIR.parent
+INSTALL_SCRIPT = SCRIPTS_DIR / "install_skills.py"
+
+# Explicit expected destination subpaths per host and scope (README.md table).
+EXPECTED_PROJECT_SUBDIR = {
+    "codex": (".agents", "skills"),
+    "claude": (".claude", "skills"),
+    "copilot": (".github", "skills"),
+}
+EXPECTED_USER_SUBDIR = {
+    "codex": (".agents", "skills"),
+    "claude": (".claude", "skills"),
+    "copilot": (".copilot", "skills"),
+}
+
+
+def run_main(argv: list[str]) -> tuple[int, str, str]:
+    """Run install_skills.main in-process, capturing exit code, stdout, stderr."""
+    stdout_buffer = io.StringIO()
+    stderr_buffer = io.StringIO()
+    with contextlib.redirect_stdout(stdout_buffer), contextlib.redirect_stderr(stderr_buffer):
+        code = install_skills.main(argv)
+    return code, stdout_buffer.getvalue(), stderr_buffer.getvalue()
+
+
+class TestHostPathMaps(unittest.TestCase):
+    """All 3 host path maps in project and user scope install to the documented paths."""
+
+    def test_project_scope_all_hosts(self) -> None:
+        for host, parts in EXPECTED_PROJECT_SUBDIR.items():
+            with self.subTest(host=host, scope="project"), tempfile.TemporaryDirectory() as tmp:
+                project_dir = Path(tmp) / "my-project"
+                project_dir.mkdir()
+                code, stdout, stderr = run_main(
+                    ["--host", host, "--project-dir", str(project_dir)]
+                )
+                self.assertEqual(code, 0, msg=f"stderr: {stderr}")
+                skills_root = project_dir.joinpath(*parts)
+                self.assertTrue(skills_root.is_dir(), msg=f"missing {skills_root}")
+                for name in DEFAULT_EXPECTED_SKILLS:
+                    dest = skills_root / name
+                    self.assertTrue(dest.is_dir(), msg=f"missing {dest}")
+                    self.assertEqual(
+                        validate_skill_dir(dest),
+                        [],
+                        msg=f"installed copy of {name} failed validation",
+                    )
+                self.assertIn(f"Installed {len(DEFAULT_EXPECTED_SKILLS)} skill(s)", stdout)
+
+    def test_user_scope_all_hosts(self) -> None:
+        for host, parts in EXPECTED_USER_SUBDIR.items():
+            with self.subTest(host=host, scope="user"), tempfile.TemporaryDirectory() as tmp:
+                fake_home = Path(tmp) / "home"
+                fake_home.mkdir()
+                with mock.patch.object(Path, "home", return_value=fake_home):
+                    code, stdout, stderr = run_main(["--host", host, "--user"])
+                self.assertEqual(code, 0, msg=f"stderr: {stderr}")
+                skills_root = fake_home.joinpath(*parts)
+                self.assertTrue(skills_root.is_dir(), msg=f"missing {skills_root}")
+                for name in DEFAULT_EXPECTED_SKILLS:
+                    dest = skills_root / name
+                    self.assertTrue(dest.is_dir(), msg=f"missing {dest}")
+                    self.assertEqual(validate_skill_dir(dest), [])
+                self.assertIn("user-wide", stdout)
+
+
+class TestSelection(unittest.TestCase):
+    """Default four-skill install and repeated selective --skill flags."""
+
+    def test_default_installs_all_four_skills(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, _, stderr = run_main(["--host", "codex", "--project-dir", str(project_dir)])
+            self.assertEqual(code, 0, msg=stderr)
+            skills_root = project_dir / ".agents" / "skills"
+            installed = sorted(p.name for p in skills_root.iterdir() if p.is_dir())
+            self.assertEqual(installed, sorted(DEFAULT_EXPECTED_SKILLS))
+            self.assertEqual(len(DEFAULT_EXPECTED_SKILLS), 4)
+            for name in DEFAULT_EXPECTED_SKILLS:
+                self.assertEqual(validate_skill_dir(skills_root / name), [])
+
+    def test_repeated_selective_skill_flags(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, stdout, stderr = run_main(
+                [
+                    "--host", "claude", "--project-dir", str(project_dir),
+                    "--skill", "authorization-review",
+                    "--skill", "authorization-review",
+                    "--skill", "api-threat-model",
+                ]
+            )
+            self.assertEqual(code, 0, msg=stderr)
+            skills_root = project_dir / ".claude" / "skills"
+            installed = sorted(p.name for p in skills_root.iterdir() if p.is_dir())
+            self.assertEqual(installed, ["api-threat-model", "authorization-review"])
+            self.assertIn("Installed 2 skill(s)", stdout)
+            for name in installed:
+                self.assertEqual(validate_skill_dir(skills_root / name), [])
+
+
+class TestRefusals(unittest.TestCase):
+    """Unknown names, dry-run, existing targets, and symlinked targets write nothing."""
+
+    def test_unknown_skill_name_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, stdout, stderr = run_main(
+                ["--host", "codex", "--project-dir", str(project_dir), "--skill", "no-such-skill"]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("Unknown skill 'no-such-skill'", stderr)
+            self.assertNotIn("Installed", stdout)
+            skills_root = project_dir / ".agents" / "skills"
+            self.assertFalse(skills_root.exists(), "no destination tree may be created")
+
+    def test_dry_run_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            code, stdout, stderr = run_main(
+                ["--host", "copilot", "--project-dir", str(project_dir), "--dry-run"]
+            )
+            self.assertEqual(code, 0, msg=stderr)
+            self.assertIn("DRY-RUN", stdout)
+            self.assertIn("no files written", stdout)
+            self.assertEqual(len(DEFAULT_EXPECTED_SKILLS), 4)
+            for name in DEFAULT_EXPECTED_SKILLS:
+                self.assertIn(f"would copy", stdout)
+            skills_root = project_dir / ".github" / "skills"
+            self.assertFalse(skills_root.exists(), "dry-run must not create destinations")
+
+    def test_existing_target_refused_and_sentinel_preserved(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            skills_root = project_dir / ".claude" / "skills"
+            existing = skills_root / "authorization-review"
+            existing.mkdir(parents=True)
+            sentinel = existing / "SENTINEL.txt"
+            sentinel.write_text("do-not-touch", encoding="utf-8")
+
+            code, stdout, stderr = run_main(
+                [
+                    "--host", "claude", "--project-dir", str(project_dir),
+                    "--skill", "authorization-review",
+                    "--skill", "api-threat-model",
+                ]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("refusing to overwrite", stderr)
+            self.assertNotIn("Installed", stdout)
+            # Sentinel content and existing target are unaltered
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "do-not-touch")
+            self.assertTrue(existing.is_dir())
+            # No other selected skill was installed (preflight rejects before any write)
+            self.assertFalse((skills_root / "api-threat-model").exists())
+
+    def test_symlinked_destination_path_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_dir = tmp_path / "proj"
+            real_dir = tmp_path / "elsewhere"
+            real_dir.mkdir()
+            linked = project_dir / ".claude"
+            try:
+                project_dir.mkdir()
+                os.symlink(real_dir, linked)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"platform cannot create symlinks: {exc}")
+
+            code, stdout, stderr = run_main(
+                ["--host", "claude", "--project-dir", str(project_dir)]
+            )
+            self.assertEqual(code, 1)
+            self.assertIn("symlink", stderr.lower())
+            self.assertNotIn("Installed", stdout)
+            # Nothing was written through the symlink into the real directory
+            self.assertEqual(list(real_dir.iterdir()), [])
+
+    def test_symlink_check_runs_before_skills_root_creation(self) -> None:
+        """Deterministic (mock-based, no real symlink needed): if a host path
+        component becomes a symlink after preflight, the symlinked-path check
+        must reject before skills_root.mkdir runs, so no directory can be
+        created through the symlink outside the requested project."""
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            skills_root = project_dir / ".agents" / "skills"
+            sentinel = project_dir / ".agents"
+
+            events: list[str] = []
+            real_mkdir = Path.mkdir
+
+            def tracking_mkdir(self: Path, *args: object, **kwargs: object) -> None:
+                if self == skills_root or skills_root in self.parents:
+                    events.append(f"mkdir:{self}")
+                real_mkdir(self, *args, **kwargs)
+
+            def fake_first_symlinked(base: Path, leaf: Path) -> Path | None:
+                # Preflight (leaf == skills_root / name) sees no symlink;
+                # only the pre-creation check on skills_root itself detects
+                # the component that became a symlink after preflight.
+                if leaf == skills_root:
+                    events.append(f"check:{leaf}")
+                    return sentinel
+                return None
+
+            with mock.patch.object(
+                install_skills, "first_symlinked_component", side_effect=fake_first_symlinked
+            ), mock.patch.object(Path, "mkdir", tracking_mkdir):
+                code, stdout, stderr = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir)]
+                )
+
+            self.assertEqual(code, 1)
+            self.assertIn("symlink", stderr.lower())
+            self.assertNotIn("Installed", stdout)
+            # The pre-creation check fired and skills_root was never created
+            self.assertIn(f"check:{skills_root}", events)
+            self.assertFalse(skills_root.exists(), "no skills_root may be created through a symlink")
+            self.assertFalse(
+                any(e.startswith("mkdir:") for e in events),
+                f"skills_root.mkdir must not run after the symlink check fails: {events}",
+            )
+            staging_leftovers = [
+                p for p in project_dir.iterdir() if p.name.startswith(".install-skills-staging-")
+            ]
+            self.assertEqual(staging_leftovers, [], "staging area must be cleaned up")
+
+
+class TestInvocation(unittest.TestCase):
+    """The CLI works when invoked from a cwd outside the repository checkout."""
+
+    def test_subprocess_from_foreign_cwd(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_dir = tmp_path / "proj"
+            project_dir.mkdir()
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(INSTALL_SCRIPT),
+                    "--host", "codex",
+                    "--project-dir", str(project_dir),
+                ],
+                cwd=str(tmp_path),
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, msg=result.stderr)
+            skills_root = project_dir / ".agents" / "skills"
+            for name in DEFAULT_EXPECTED_SKILLS:
+                dest = skills_root / name
+                self.assertTrue(dest.is_dir(), msg=f"missing {dest}")
+                self.assertEqual(validate_skill_dir(dest), [])
+            self.assertIn(f"Installed {len(DEFAULT_EXPECTED_SKILLS)} skill(s)", result.stdout)
+
+
+class TestFailureInjection(unittest.TestCase):
+    """Failures during staging/moving must not report success or leave final destinations."""
+
+    def test_staged_copy_corruption_leaves_no_final_destinations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            real_copytree = shutil.copytree
+            first_skill = DEFAULT_EXPECTED_SKILLS[0]
+
+            def corrupting_copytree(src: str, dst: str, **kwargs: object) -> None:
+                real_copytree(src, dst, **kwargs)
+                # Inject corruption into the staged copy: corrupt its SKILL.md
+                if Path(dst).name == first_skill:
+                    (Path(dst) / "SKILL.md").write_text("corrupted, no frontmatter", encoding="utf-8")
+
+            with mock.patch.object(install_skills.shutil, "copytree", side_effect=corrupting_copytree):
+                code, stdout, stderr = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir)]
+                )
+
+            # CLI must not report success
+            self.assertEqual(code, 1)
+            self.assertNotIn("Installed", stdout)
+            self.assertIn("failed validation", stderr)
+
+            # No final skill destination may remain: staging failed validation
+            # before skills_root was created, and TemporaryDirectory cleanup
+            # removed the staging area.
+            skills_root = project_dir / ".agents" / "skills"
+            self.assertFalse(skills_root.exists(), "no final skills_root may remain after staged corruption")
+            for name in DEFAULT_EXPECTED_SKILLS:
+                self.assertFalse((skills_root / name).exists(), f"{name} must not be installed")
+            staging_leftovers = [
+                p for p in project_dir.iterdir() if p.name.startswith(".install-skills-staging-")
+            ]
+            self.assertEqual(staging_leftovers, [], "staging area must be cleaned up")
+
+    def test_copy_stage_error_leaves_no_final_destinations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+
+            def failing_copytree(src: str, dst: str, **kwargs: object) -> None:
+                raise OSError("simulated copy-stage failure")
+
+            with mock.patch.object(install_skills.shutil, "copytree", side_effect=failing_copytree):
+                code, stdout, stderr = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir)]
+                )
+
+            self.assertEqual(code, 1)
+            self.assertNotIn("Installed", stdout)
+            self.assertIn("failed to stage copy", stderr)
+            self.assertIn("simulated copy-stage failure", stderr)
+
+            skills_root = project_dir / ".agents" / "skills"
+            self.assertFalse(skills_root.exists(), "no final skills_root may remain after copy-stage error")
+            for name in DEFAULT_EXPECTED_SKILLS:
+                self.assertFalse((skills_root / name).exists(), f"{name} must not be installed")
+            staging_leftovers = [
+                p for p in project_dir.iterdir() if p.name.startswith(".install-skills-staging-")
+            ]
+            self.assertEqual(staging_leftovers, [], "staging area must be cleaned up")
+
+    def test_mid_populate_failure_reports_partial_dest_and_already_installed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            real_rename = os.rename
+            first_skill = DEFAULT_EXPECTED_SKILLS[0]
+            second_skill = DEFAULT_EXPECTED_SKILLS[1]
+
+            def failing_rename(src: str, dst: str) -> None:
+                # Fail while populating the second skill's reserved directory
+                # (rename destinations are dest_dir/<entry>).
+                if Path(dst).parent.name == second_skill:
+                    raise OSError("simulated populate failure")
+                real_rename(src, dst)
+
+            with mock.patch.object(install_skills.os, "rename", side_effect=failing_rename):
+                code, stdout, stderr = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir)]
+                )
+
+            self.assertEqual(code, 1)
+            self.assertIn("failed to populate reserved destination", stderr)
+            # The exact partial destination is reported clearly
+            self.assertIn("partial install may remain at", stderr)
+            self.assertIn(str(project_dir / ".agents" / "skills" / second_skill), stderr)
+            # Exactly the skills already installed are reported as installed
+            self.assertIn("Already installed before this failure", stderr)
+            self.assertIn(first_skill, stderr)
+            self.assertNotIn(second_skill, stderr.split("Already installed")[1])
+
+            skills_root = project_dir / ".agents" / "skills"
+            # The first skill was fully installed before the failure and stays in place
+            self.assertTrue((skills_root / first_skill).is_dir())
+            self.assertEqual(validate_skill_dir(skills_root / first_skill), [])
+            # The second skill's reserved directory exists but is a reported
+            # partial (empty) install, never silently deleted or overwritten
+            self.assertTrue((skills_root / second_skill).is_dir())
+            self.assertEqual(list((skills_root / second_skill).iterdir()), [])
+            # Later skills were never reserved or installed
+            for name in DEFAULT_EXPECTED_SKILLS[2:]:
+                self.assertFalse((skills_root / name).exists(), f"{name} must not be installed")
+            staging_leftovers = [
+                p for p in project_dir.iterdir() if p.name.startswith(".install-skills-staging-")
+            ]
+            self.assertEqual(staging_leftovers, [], "staging area must be cleaned up")
+
+    def test_empty_destination_appearing_before_reservation_is_refused_and_intact(self) -> None:
+        """Deterministic race simulation: an empty destination directory that
+        appears after preflight but before the exclusive final reservation must
+        make the command fail without overwriting it, and the empty destination
+        must remain intact (POSIX os.rename would silently replace it)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            project_dir = Path(tmp) / "proj"
+            project_dir.mkdir()
+            skills_root = project_dir / ".agents" / "skills"
+            raced_skill = DEFAULT_EXPECTED_SKILLS[0]
+            raced_dest = skills_root / raced_skill
+            real_mkdir = os.mkdir
+
+            def racing_mkdir(path, mode=0o777, *args, **kwargs):
+                # Simulate the race: the destination appears (empty) after
+                # preflight but before the exclusive reservation mkdir runs.
+                if Path(path).parent == skills_root:
+                    real_mkdir(path, mode, *args, **kwargs)
+                return real_mkdir(path, mode, *args, **kwargs)
+
+            with mock.patch.object(install_skills.os, "mkdir", side_effect=racing_mkdir):
+                code, stdout, stderr = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir)]
+                )
+
+            self.assertEqual(code, 1)
+            self.assertIn("refusing to overwrite", stderr)
+            self.assertIn(str(raced_dest), stderr)
+            self.assertNotIn("Installed", stdout)
+            self.assertIn("No skills had been installed yet", stderr)
+            # The empty destination that appeared in the gap remains intact.
+            self.assertTrue(raced_dest.is_dir())
+            self.assertEqual(list(raced_dest.iterdir()), [], "empty destination must be untouched")
+            # No other skill destination was created.
+            for name in DEFAULT_EXPECTED_SKILLS[1:]:
+                self.assertFalse((skills_root / name).exists(), f"{name} must not be installed")
+            staging_leftovers = [
+                p for p in project_dir.iterdir() if p.name.startswith(".install-skills-staging-")
+            ]
+            self.assertEqual(staging_leftovers, [], "staging area must be cleaned up")
+
+
+if __name__ == "__main__":
+    unittest.main()
