@@ -135,6 +135,74 @@ def first_symlinked_component(base: Path, leaf: Path) -> Path | None:
     return None
 
 
+def scan_source_skill_for_links(source_dir: Path) -> list[str]:
+    """
+    Scan the source skill directory for any symlinks or Windows reparse points.
+
+    Does not descend into linked entries. Returns a list of error messages
+    for any linked entries found (empty list means clean).
+    """
+    errors: list[str] = []
+    if not source_dir.is_dir():
+        return errors
+
+    # Check the root directory itself for symlink or junction (caller only
+    # checks source_dir.is_symlink() which misses Windows junctions).
+    if is_symlink_or_junction(source_dir):
+        errors.append("Source skill root is a symlink or junction (rejected): .")
+        return errors
+
+    def raise_walk_error(error: OSError) -> None:
+        raise error
+
+    for current, dirnames, filenames in os.walk(
+        source_dir, topdown=True, onerror=raise_walk_error, followlinks=False
+    ):
+        current_path = Path(current)
+
+        # Check the current directory itself (root already checked above)
+        if current_path != source_dir and is_symlink_or_junction(current_path):
+            rel = current_path.relative_to(source_dir).as_posix()
+            errors.append(f"Source skill contains a symlink or junction (rejected): {rel}")
+            # Remove from dirnames so we don't descend into it
+            dirname = current_path.name
+            if dirname in dirnames:
+                dirnames.remove(dirname)
+            continue
+
+        # Check subdirectories
+        for name in list(dirnames):
+            path = current_path / name
+            if is_symlink_or_junction(path):
+                rel = path.relative_to(source_dir).as_posix()
+                errors.append(f"Source skill contains a symlink or junction (rejected): {rel}")
+                dirnames.remove(name)
+
+        # Check files
+        for name in filenames:
+            path = current_path / name
+            if is_symlink_or_junction(path):
+                rel = path.relative_to(source_dir).as_posix()
+                errors.append(f"Source skill contains a symlink or junction (rejected): {rel}")
+
+    return errors
+
+
+def scan_staged_tree_for_links(staged_dir: Path) -> list[str]:
+    """
+    Defensive scan of the staged tree after copytree but before validation.
+
+    Catches ordinary symlinks preserved by copytree(symlinks=True), including
+    symlinks introduced between the source scan and copy. Windows directory
+    junctions are followed by copytree even with symlinks=True; junctions
+    present during preflight are caught by the source scan, but a concurrent
+    replacement after that scan can still be followed. Does not descend into
+    linked entries.
+    Returns a list of error messages (empty list means clean).
+    """
+    return scan_source_skill_for_links(staged_dir)
+
+
 def preflight_skill(
     name: str,
     source_root: Path,
@@ -164,10 +232,15 @@ def preflight_skill(
     elif not (source_dir / "SKILL.md").is_file():
         errors.append(f"Source skill is invalid (missing SKILL.md): {source_dir}")
     else:
-        source_errors = validate_skill_dir(source_dir, REPO_ROOT)
-        if source_errors:
-            errors.append(f"Source skill '{name}' failed validation:")
-            errors.extend(f"  {err}" for err in source_errors)
+        link_errors = scan_source_skill_for_links(source_dir)
+        if link_errors:
+            errors.append(f"Source skill '{name}' contains symlinks or junctions (rejected):")
+            errors.extend(f"  {err}" for err in link_errors)
+        else:
+            source_errors = validate_skill_dir(source_dir, REPO_ROOT)
+            if source_errors:
+                errors.append(f"Source skill '{name}' failed validation:")
+                errors.extend(f"  {err}" for err in source_errors)
 
     dest_dir = skills_root / name
     if os.path.lexists(dest_dir):
@@ -361,14 +434,26 @@ def check_installation(
     return 1
 
 
-def populate_reserved_dir(staged_dir: Path, dest_dir: Path) -> None:
+def populate_reserved_dir(staged_dir: Path, dest_dir: Path, base: Path) -> None:
     """
     Populate the reserved (newly created, empty) destination directory from
     the validated staged copy, moving each staged entry individually. The
     reserved root itself is never replaced; a failure midway leaves a
     clearly reportable partial destination instead of clobbering anything.
+
+    Before each rename, recheck that dest_dir has not been replaced with a
+    symlink or junction, and that no parent component has become a junction
+    (destination race guard).
     """
     for entry in sorted(staged_dir.iterdir()):
+        # Recheck dest_dir before each rename: an attacker could replace the
+        # reserved directory with a junction between entries, or a parent
+        # component could become a junction.
+        if is_symlink_or_junction(dest_dir) or not dest_dir.is_dir():
+            raise OSError(f"Destination {dest_dir} was replaced with a symlink or junction during population")
+        symlinked = first_symlinked_component(base, dest_dir)
+        if symlinked is not None:
+            raise OSError(f"Destination path traverses a symlink or junction during population: {symlinked}")
         os.rename(entry, dest_dir / entry.name)
 
 
@@ -439,11 +524,27 @@ def main(argv: Sequence[str] | None = None) -> int:
             for name, source_dir, dest_dir in plan:
                 staged_dir = staging / name
                 try:
-                    shutil.copytree(source_dir, staged_dir)
+                    # Use symlinks=True so ordinary symlinks are preserved as
+                    # symlinks in the staged copy (where the staged scan will
+                    # reject them). Windows directory junctions are still
+                    # followed by copytree even with symlinks=True; the preflight
+                    # scan is the primary defense against junctions in source.
+                    shutil.copytree(source_dir, staged_dir, symlinks=True)
                 except OSError as exc:
                     sys.stderr.write(
                         f"ERROR: failed to stage copy of '{name}' from {source_dir}: {exc}\n"
                     )
+                    return 1
+                # Defensive scan catches ordinary symlinks preserved by
+                # copytree(symlinks=True), including ones added after preflight.
+                # Windows junctions present at preflight are caught by the
+                # source scan; copytree follows a junction swapped in later.
+                staged_link_errors = scan_staged_tree_for_links(staged_dir)
+                if staged_link_errors:
+                    for err in staged_link_errors:
+                        sys.stderr.write(
+                            f"ERROR: staged copy of '{name}' contains a symlink or junction (rejected): {err}\n"
+                        )
                     return 1
                 staged_errors = validate_skill_dir(staged_dir)
                 if staged_errors:
@@ -499,10 +600,29 @@ def main(argv: Sequence[str] | None = None) -> int:
                     )
                     report_already_installed(installed, sys.stderr)
                     return 1
+                # Destination race guard: immediately after reservation, verify
+                # the created directory is still a plain directory and no parent
+                # component has become a symlink/junction that could redirect
+                # subsequent operations. Check first_symlinked_component before
+                # any path-following is_dir() call.
+                symlinked = first_symlinked_component(base, dest_dir)
+                if symlinked is not None:
+                    sys.stderr.write(
+                        f"ERROR: destination path traverses a symlink or junction after reservation: {symlinked}\n"
+                    )
+                    report_already_installed(installed, sys.stderr)
+                    return 1
+                if is_symlink_or_junction(dest_dir) or not dest_dir.is_dir():
+                    sys.stderr.write(
+                        f"ERROR: destination {dest_dir} was replaced with a symlink or junction after reservation\n"
+                    )
+                    report_already_installed(installed, sys.stderr)
+                    return 1
                 # Populate the reserved directory from the validated staged
-                # copy without replacing the reserved root.
+                # copy without replacing the reserved root. Recheck before
+                # each rename to catch a junction swapped in between entries.
                 try:
-                    populate_reserved_dir(staging / name, dest_dir)
+                    populate_reserved_dir(staging / name, dest_dir, base)
                 except OSError as exc:
                     sys.stderr.write(
                         f"ERROR: failed to populate reserved destination {dest_dir} "

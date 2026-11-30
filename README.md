@@ -4,6 +4,8 @@
 
 Four passive skills for static API authorization review in local source code. They read target source files only; they do not run the target app or tests or send network traffic. Within the inspected source scope, their instructions cover REST, GraphQL, and gRPC paths, including nested resolvers and RPCs.
 
+**Built with:** portable Markdown Agent Skills plus Python standard-library tools for validation, installation, and structural evaluation. No service or API key is required. Documented install paths do not imply verified runtime behavior in each host; see [Compatibility](#compatibility).
+
 <p align="center">
   <img src="assets/social-preview.png" alt="Authorization review, backed by evidence — four passive skills for local API source review with no live traffic." width="1280">
 </p>
@@ -57,6 +59,13 @@ Or install user-wide for all projects with `--user`:
 python /path/to/secure-review-skills/scripts/install_skills.py --host codex --user
 ```
 
+On Windows PowerShell, use `python` and a Windows project path:
+
+```powershell
+python .\scripts\install_skills.py --host codex --project-dir 'C:\path\to\my-project'
+python .\scripts\install_skills.py --host codex --user
+```
+
 This installs all four skills (`api-threat-model`, `authorization-review`, `evidence-based-findings`, `security-test-planner`) into the exact destination paths for the chosen host and scope:
 
 | Host (`--host`) | Project scope (`--project-dir .`) | User-wide scope (`--user`) |
@@ -65,7 +74,7 @@ This installs all four skills (`api-threat-model`, `authorization-review`, `evid
 | `claude` | `./.claude/skills/<skill-name>/` | `~/.claude/skills/<skill-name>/` |
 | `copilot` | `./.github/skills/<skill-name>/` | `~/.copilot/skills/<skill-name>/` |
 
-The installer never overwrites: if any destination already exists, it refuses and writes nothing. Each destination is reserved with an exclusive directory creation, so a destination that appears concurrently during installation is also refused (never replaced) and any already-installed skills are reported; a copy failure can leave a clearly reported partial destination, which the installer never deletes automatically. Preview the exact copies first with a dry run (writes no files):
+The installer refuses to replace any destination that already exists. It reserves each skill directory with exclusive creation and rechecks paths while populating it; a destination that appears before reservation is refused, and a copy failure can leave a clearly reported partial destination that the installer never deletes automatically. These checks do not isolate against a hostile local process changing paths concurrently (see [Limits](#limits)). Preview the exact copies first with a dry run (writes no files):
 
 ```bash
 python /path/to/secure-review-skills/scripts/install_skills.py --host codex --project-dir /path/to/my-project --dry-run
@@ -83,7 +92,7 @@ Verify what is installed at a destination — and whether each installed copy is
 python /path/to/secure-review-skills/scripts/install_skills.py --host codex --project-dir /path/to/my-project --check
 ```
 
-`--check` reports each skill as `OK` (installed, valid, matches the repository), `STALE` (installed but differs from this repository), `INVALID` (present but fails validation), or `MISSING`, and exits nonzero unless every requested skill is `OK`. The never-overwrite refusal error points here, so after a refused install you can see exactly what is in place; to update a `STALE` skill, delete that skill folder yourself and re-run the install.
+`--check` reports each skill as `OK` (installed, valid, matches the repository), `STALE` (installed but differs from this repository), `INVALID` (present but fails validation), or `MISSING`, and exits nonzero unless every requested skill is `OK`. The existing-destination refusal error points here, so after a refused install you can see exactly what is in place; to update a `STALE` skill, delete that skill folder yourself and re-run the install.
 
 Manual alternative — copy complete skill folders from the cloned skills repository into your project's host skills directory yourself:
 
@@ -191,6 +200,7 @@ References: [evals/rubric.md](evals/rubric.md), [evals/fixtures/expected-results
 - Upstream defenses (gateways, proxies, identity providers) cannot be validated locally and must be marked `UNKNOWN` or `UNVERIFIED`.
 - Test planning defaults to declarative matrices/pseudocode. Code-looking snippets may be included only as labeled inert text when an existing test framework and an in-process/mocked harness are evidenced; drafts are never saved or run, and planning never involves live network traffic or fuzzing.
 - Review quality depends on the executing model's reasoning.
+- The installer rejects source and destination symlinks or junctions it detects, but it does not isolate against a hostile local process changing paths during installation.
 - Explicit non-guarantees (not SAST, no vulnerability guarantee) and data-handling details: [docs/PROJECT_BRIEF.md](docs/PROJECT_BRIEF.md#explicit-non-guarantees-not-sast-no-vulnerability-guarantee-no-external-privacy-guarantee).
 
 ## Compatibility
@@ -224,9 +234,8 @@ Pre-release status (v0.1.0 pending): [docs/RELEASE_READINESS.md](docs/RELEASE_RE
 
 ## Maintainer
 
-`@divyesh01` is the current sole contributor, as GitHub listed on 2026-11-29. See the [contributors page](https://github.com/divyesh01/secure-review-skills/graphs/contributors).
+Maintained by [@divyesh01](https://github.com/divyesh01). See the [contributors page](https://github.com/divyesh01/secure-review-skills/graphs/contributors) for all contributors.
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
-" filePath: "C:\Users\divye\Documents\Codex\2026-11-28\i-m-thinking\work\secure-review-skills-readme\README.md"

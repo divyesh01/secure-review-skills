@@ -283,6 +283,233 @@ class TestRefusals(unittest.TestCase):
             ]
             self.assertEqual(staging_leftovers, [], "staging area must be cleaned up")
 
+    def test_source_skill_with_symlink_rejected_before_copy(self) -> None:
+        """A source skill containing a symlink must be rejected in preflight,
+        before any copytree or validation reads linked content."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_dir = tmp_path / "proj"
+            project_dir.mkdir()
+            outside = tmp_path / "outside"
+            outside.mkdir()
+            (outside / "private-marker.txt").write_text("secret", encoding="utf-8")
+
+            # Create a source skill with a symlink pointing outside the repo
+            source_root = tmp_path / "skills"
+            source_root.mkdir()
+            skill_dir = source_root / "authorization-review"
+            skill_dir.mkdir()
+            # Copy the real skill content first
+            real_skill = REPO_ROOT / "skills" / "authorization-review"
+            shutil.copytree(real_skill, skill_dir, dirs_exist_ok=True)
+            # Add a symlink inside the skill
+            try:
+                os.symlink(outside, skill_dir / "external-data")
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"platform cannot create symlinks: {exc}")
+
+            # Run installer with our modified source root
+            with mock.patch.object(install_skills, "SOURCE_ROOT", source_root):
+                code, stdout, stderr = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir),
+                     "--skill", "authorization-review"]
+                )
+
+            # Must be rejected in preflight
+            self.assertEqual(code, 1)
+            self.assertIn("symlink", stderr.lower())
+            self.assertIn("rejected", stderr.lower())
+            self.assertNotIn("Installed", stdout)
+            # Outside content must never be copied
+            self.assertFalse((project_dir / ".agents" / "skills" / "authorization-review").exists())
+            self.assertFalse((project_dir / ".agents" / "skills").exists())
+
+    def test_source_skill_with_windows_junction_rejected(self) -> None:
+        """A source skill containing a Windows directory junction must be
+        rejected in preflight. Skipped if junction creation is unavailable."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_dir = tmp_path / "proj"
+            project_dir.mkdir()
+            outside = tmp_path / "outside"
+            outside.mkdir()
+            (outside / "private-marker.txt").write_text("secret", encoding="utf-8")
+
+            # Check if we can create junctions (Windows only)
+            if os.name != "nt" or not (
+                hasattr(Path, "is_junction") or hasattr(os.path, "isjunction")
+            ):
+                self.skipTest("Windows junction creation/inspection unavailable on this platform")
+
+            source_root = tmp_path / "skills"
+            source_root.mkdir()
+            skill_dir = source_root / "authorization-review"
+            skill_dir.mkdir()
+            real_skill = REPO_ROOT / "skills" / "authorization-review"
+            shutil.copytree(real_skill, skill_dir, dirs_exist_ok=True)
+
+            # Create a junction inside the skill pointing outside
+            junction_target = skill_dir / "external-data"
+            result = subprocess.run(
+                ["cmd.exe", "/c", "mklink", "/J", str(junction_target), str(outside)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if result.returncode != 0:
+                self.skipTest(f"platform cannot create a junction: {result.stderr or result.stdout}")
+
+            # Verify our detection works
+            self.assertTrue(install_skills.is_symlink_or_junction(junction_target))
+
+            # Run installer with our modified source root
+            with mock.patch.object(install_skills, "SOURCE_ROOT", source_root):
+                code, stdout, stderr = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir),
+                     "--skill", "authorization-review"]
+                )
+
+            # Must be rejected in preflight
+            self.assertEqual(code, 1)
+            self.assertIn("junction", stderr.lower())
+            self.assertIn("rejected", stderr.lower())
+            self.assertNotIn("Installed", stdout)
+            # Outside content must never be copied
+            self.assertFalse((project_dir / ".agents" / "skills" / "authorization-review").exists())
+
+    def test_staged_tree_defensive_scan_catches_link(self) -> None:
+        """Defensive scan on staged tree catches a link that appeared after
+        source scan but before validation (simulated TOCTOU race).
+
+        On Windows, uses a junction injection since copytree with symlinks=True
+        preserves ordinary symlinks but still follows junctions. The staged scan
+        catches preserved symlinks; a junction introduced after preflight is NOT
+        caught because copytree follows it. Existing source scan catches static
+        junctions; concurrent junction replacement remains a residual race.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_dir = tmp_path / "proj"
+            project_dir.mkdir()
+            outside = tmp_path / "outside"
+            outside.mkdir()
+            (outside / "private-marker.txt").write_text("secret", encoding="utf-8")
+
+            # Check if we can create junctions (Windows) or symlinks (POSIX)
+            can_create_junction = (
+                os.name == "nt"
+                and (hasattr(Path, "is_junction") or hasattr(os.path, "isjunction"))
+            )
+            can_create_symlink = True
+            try:
+                test_link = tmp_path / "test_link"
+                test_target = tmp_path / "test_target"
+                test_target.mkdir()
+                os.symlink(test_target, test_link)
+                test_link.unlink()
+                test_target.rmdir()
+            except (OSError, NotImplementedError):
+                can_create_symlink = False
+
+            if not can_create_junction and not can_create_symlink:
+                self.skipTest("platform cannot create symlinks or junctions")
+
+            real_copytree = shutil.copytree
+            first_skill = DEFAULT_EXPECTED_SKILLS[0]
+
+            def injecting_copytree(src: str, dst: str, **kwargs: object) -> None:
+                real_copytree(src, dst, **kwargs)
+                if Path(dst).name == first_skill:
+                    # Inject a link into the staged copy (simulating TOCTOU)
+                    injected_link = Path(dst) / "injected-link"
+                    if can_create_junction:
+                        result = subprocess.run(
+                            ["cmd.exe", "/c", "mklink", "/J", str(injected_link), str(outside)],
+                            capture_output=True,
+                            text=True,
+                            check=False,
+                        )
+                        if result.returncode != 0:
+                            self.skipTest(f"platform cannot create a junction: {result.stderr or result.stdout}")
+                    elif can_create_symlink:
+                        try:
+                            os.symlink(outside, injected_link)
+                        except (OSError, NotImplementedError):
+                            self.skipTest("platform cannot create symlinks in staging")
+
+            with mock.patch.object(install_skills.shutil, "copytree", side_effect=injecting_copytree):
+                code, stdout, stderr = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir)]
+                )
+
+            # Must be caught by defensive scan
+            self.assertEqual(code, 1)
+            self.assertIn("rejected", stderr.lower())
+            self.assertNotIn("Installed", stdout)
+            self.assertFalse((project_dir / ".agents" / "skills").exists())
+
+    def test_destination_race_guard_windows_junction(self) -> None:
+        """Destination race guard: after os.mkdir reserves the destination,
+        an attacker could replace it with a Windows junction before population.
+        The installer must recheck dest_dir before each rename and abort cleanly,
+        leaving the outside target unchanged."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            project_dir = tmp_path / "proj"
+            project_dir.mkdir()
+            outside = tmp_path / "outside"
+            outside.mkdir()
+            (outside / "private-marker.txt").write_text("secret", encoding="utf-8")
+
+            # Check if we can create junctions (Windows only)
+            if os.name != "nt" or not (
+                hasattr(Path, "is_junction") or hasattr(os.path, "isjunction")
+            ):
+                self.skipTest("Windows junction creation/inspection unavailable on this platform")
+
+            real_mkdir = os.mkdir
+            first_skill = DEFAULT_EXPECTED_SKILLS[0]
+            dest_dir_path = project_dir / ".agents" / "skills" / first_skill
+
+            def racing_mkdir(path, mode=0o777, *args, **kwargs):
+                result = real_mkdir(path, mode, *args, **kwargs)
+                # After the first skill's destination directory is created,
+                # replace it with a junction to outside.
+                if Path(path) == dest_dir_path:
+                    # Remove the created directory and create a junction
+                    Path(path).rmdir()
+                    result_junc = subprocess.run(
+                        ["cmd.exe", "/c", "mklink", "/J", str(path), str(outside)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    if result_junc.returncode != 0:
+                        self.skipTest(f"platform cannot create a junction: {result_junc.stderr or result_junc.stdout}")
+                return result
+
+            with mock.patch.object(install_skills.os, "mkdir", side_effect=racing_mkdir):
+                code, stdout, stderr = run_main(
+                    ["--host", "codex", "--project-dir", str(project_dir)]
+                )
+
+            # Installer must detect the junction and abort
+            self.assertEqual(code, 1)
+            self.assertIn("destination path traverses a symlink or junction after reservation", stderr.lower())
+            self.assertNotIn("Installed", stdout)
+            # Outside target must be unchanged
+            self.assertEqual((outside / "private-marker.txt").read_text(encoding="utf-8"), "secret")
+            # No skill payload should have been written outside (e.g., no SKILL.md)
+            self.assertFalse((outside / "SKILL.md").exists(), "no skill payload written to outside target")
+            # The junction intentionally remains at dest_dir; verify it's still a junction
+            dest_dir = project_dir / ".agents" / "skills" / first_skill
+            self.assertTrue(install_skills.is_symlink_or_junction(dest_dir))
+            # Clean up the test-created junction
+            try:
+                dest_dir.rmdir()
+            except OSError:
+                pass
+
 
 class TestInvocation(unittest.TestCase):
     """The CLI works when invoked from a cwd outside the repository checkout."""
