@@ -6,7 +6,7 @@ This document tracks the execution status of the 10-step launch plan from initia
 
 > [!IMPORTANT]
 > **Candid Status Summary**:
-> As of **2026-11-30**, the public MIT pre-release repository was published to `main` at commit `5a28cfd`. Remote CI is verified: [GitHub Actions run `46469934503`](https://github.com/divyesh01/secure-review-skills/actions/runs/46469934503) succeeded on that exact commit. The release candidate was pushed to `main` at `5a28cfd` (no separate candidate branch); local `python -m unittest discover -s tests` ran 146 tests OK with 7 platform-dependent skips, all 4 skills and fixtures pass validation, and batch validation is 11/11 in default and diff-scoped modes. **Step 4 is `DONE`**; **Step 6 is `PARTIAL`** (nine fixtures, expected results, a task prompt, a rubric, and a structural report evaluator exist, but no human-scored paired trials or empirical scores exist); **Step 7 is `DONE`** for the pushed candidate at `5a28cfd` — remote CI passed on that commit; **Step 8 is `PENDING`** (runtime hosts are not verified); **Step 9 is `PENDING`** (external developer feedback has not been collected); and **Step 10 is `PENDING`** (no `v0.1.0` release exists; nothing has been tagged or published; `git ls-remote --tags origin` returns no tags).
+> As of **2026-11-30**, the verified release-candidate code baseline is commit `6d638bdcbc056cf828be25c1645cc46a70452e60`. Remote CI is verified: [GitHub Actions run `46499103977`](https://github.com/divyesh01/secure-review-skills/actions/runs/46499103977) passed validation and unit-test jobs on Ubuntu, macOS, and Windows on that exact commit. Local `python -m unittest discover -s tests` ran 146 tests OK with 7 platform-dependent skips, all 4 skills and fixtures pass validation, and batch validation is 11/11 in default and diff-scoped modes. **Step 4 is `DONE`**; **Step 6 is `PARTIAL`** (nine fixtures, expected results, a task prompt, a rubric, and a structural report evaluator exist, but no human-scored paired trials or empirical scores exist); **Step 7 is `DONE`** for the pushed candidate at `6d638bdcbc056cf828be25c1645cc46a70452e60` — remote CI passed on that commit; **Step 8 is `PENDING`** (a supplemental OpenCode offline structural smoke test and skill discovery check passed, but this is not an officially supported host and does not constitute runtime validation for Codex/Claude/Copilot — Codex sandbox setup failed, Claude Code unauthenticated, Copilot CLI unavailable); **Step 9 is `PENDING`** (external developer feedback has not been collected; [issue #1](https://github.com/divyesh01/secure-review-skills/issues/1) is an open synthetic-only request for independent testers with no feedback/comments yet); and **Step 10 is `PENDING`** (no `v0.1.0` release exists; nothing has been tagged or published; `git ls-remote --tags origin` returns no tags).
 
 ---
 
@@ -37,7 +37,7 @@ All conceptual, architectural, and procedural skill deliverables are fully imple
 - **Step 5 (Author Four Skills)**: Authored four modular `SKILL.md` workflows conforming to the Agent Skills Specification (`api-threat-model`, `authorization-review`, `security-test-planner`, and `evidence-based-findings`).
 
 ### Step 4: Repository Structure, MIT License & Public Pre-Release Repo (`DONE`)
-The local layout, MIT license, contribution/security guidance, and changelog are in place. The public repository [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills) was created and pushed to `main` at commit `5a28cfd` (verified 2026-11-30).
+The local layout, MIT license, contribution/security guidance, and changelog are in place. The public repository [divyesh01/secure-review-skills](https://github.com/divyesh01/secure-review-skills) exists; commit `6d638bdcbc056cf828be25c1645cc46a70452e60` is the verified release-candidate code baseline (verified 2026-11-30).
 
 ### Step 6: Synthetic Evaluation Fixtures & Agent Trials (`PARTIAL`)
 The evaluation infrastructure was published to `main` at `5a28cfd` under `evals/`:
@@ -47,8 +47,8 @@ The evaluation infrastructure was published to `main` at `5a28cfd` under `evals/
 - **Protocol, Rubric & Structural Evaluator**: Standardized prompt template in `evals/task-prompt-template.md`, six-dimension 0/1/2 scoring scale in `evals/rubric.md`, and `scripts/evaluate_review.py` for structure, coordinate, and epistemic checks. Fixture selection is context only; semantic correctness requires human scoring.
 - **Trial & Score Status**: Step 6 is marked `PARTIAL`. While fixtures, expected results, prompt template, rubric, and structural evaluator exist, no baseline-vs-skill-assisted agent trials or empirical scores exist yet.
 
-### Step 7: Validation Tooling & CI Pipeline (`DONE` for pushed candidate at `5a28cfd`)
-- **Local Components** (verified 2026-11-30 at commit `5a28cfd`):
+### Step 7: Validation Tooling & CI Pipeline (`DONE` for pushed candidate at `6d638bdcbc056cf828be25c1645cc46a70452e60`)
+- **Local Components** (verified 2026-11-30 at commit `6d638bdcbc056cf828be25c1645cc46a70452e60`):
   - `python scripts/validate_skills.py` verifies all skill directories, frontmatter headers, and local relative markdown links.
   - `python scripts/validate_skills.py --check-fixtures` validates the skills and all fixtures; skill and fixture validation passes.
   - `python -m unittest discover -s tests` executed 146 tests: all OK, with 7 platform-dependent skips.
@@ -58,22 +58,23 @@ The evaluation infrastructure was published to `main` at `5a28cfd` under `evals/
   - **Historical evidence (superseded)**: [GitHub Actions run `46297191361`](https://github.com/divyesh01/secure-review-skills/actions/runs/46297191361) passed the validator and unit-test job on `main` at commit `0b0306e09973f12eb89c110e172b8d369ac0a238`. That run is historical only; it predates and does not validate the current state.
   - **Historical evidence (superseded)**: [GitHub Actions run `46345067139`](https://github.com/divyesh01/secure-review-skills/actions/runs/46345067139) passed on `main` at commit `3c1be3fa2e8deddc8e1115df4b929293b640a1e2`. That commit is no longer the `main` head, so this run is historical only and is not current evidence for remote `main`.
   - **Historical evidence (superseded)**: [GitHub Actions run `46362605021`](https://github.com/divyesh01/secure-review-skills/actions/runs/46362605021) passed on `main` at commit `4aa17d2`. That commit is no longer the `main` head, so this run is historical only.
-  - **Current evidence (2026-11-30)**: [GitHub Actions run `46469934503`](https://github.com/divyesh01/secure-review-skills/actions/runs/46469934503) succeeded on commit `5a28cfd`.
-- **Candidate CI Status — CLOSED**: The release candidate was pushed to `main` at `5a28cfd` and has a passing remote CI run on that commit. Step 7 is `DONE` for the pushed candidate at `5a28cfd`.
+  - **Verified candidate-baseline evidence (2026-11-30)**: [GitHub Actions run `46499103977`](https://github.com/divyesh01/secure-review-skills/actions/runs/46499103977) passed validation and unit-test jobs on Ubuntu, macOS, and Windows on commit `6d638bdcbc056cf828be25c1645cc46a70452e60`.
+- **Candidate CI Status — CLOSED**: The release candidate was pushed to `main` at `6d638bdcbc056cf828be25c1645cc46a70452e60` and has a passing remote CI run on that commit. Step 7 is `DONE` for the pushed candidate at `6d638bdcbc056cf828be25c1645cc46a70452e60`.
 
 ### Step 8: Multi-Host Runtime Smoke Tests (`PENDING`)
 Runtime smoke tests attempted on 2026-11-28 were halted by external environment blockers:
 - **Codex CLI (0.171.0-alpha.13.2)**: An initial attempt and a fresh isolated retry failed due to shell runtime provisioning issues; neither could read the skill instructions or fixture source.
 - **Claude Code (2.1.266)**: Failed due to unauthenticated CLI state (`Not logged in`).
 - **GitHub Copilot CLI**: Not installed locally.
-- **Current Runtime Status**: `NOT VERIFIED` for all hosts. No runtime host compatibility has been verified. Step 8 requires verified runtime execution in at least two assistant hosts prior to v0.1 release. See [`COMPATIBILITY.md`](COMPATIBILITY.md) for full diagnostic breakdown.
+- **Supplemental OpenCode Smoke Test**: Passed (offline structural validation and skill discovery only; not an officially supported host).
+- **Current Runtime Status**: `NOT VERIFIED` for all officially supported hosts (Codex, Claude Code, Copilot). No runtime host compatibility has been verified for supported hosts. Step 8 requires verified runtime execution in at least two assistant hosts prior to v0.1 release. See [`COMPATIBILITY.md`](COMPATIBILITY.md) for full diagnostic breakdown.
 
 ### Step 9: Developer Feedback & Community Review (`PENDING`)
 - A standardized feedback template has been authored in [`FEEDBACK_TEMPLATE.md`](FEEDBACK_TEMPLATE.md).
-- No external testers have submitted feedback as of 2026-11-30. Feedback collection is pending tester submissions. Step 9 requires gathering tester feedback before the v0.1 release.
+- No external testers have submitted feedback as of 2026-11-30. [Issue #1](https://github.com/divyesh01/secure-review-skills/issues/1) is an open synthetic-only request for independent testers; it has no feedback/comments yet. Feedback collection is pending tester submissions. Step 9 requires gathering tester feedback before the v0.1 release.
 
 ### Step 10: Official v0.1.0 Tag & Release (`PENDING`)
-- The public repository was pushed to `main` at `5a28cfd`; no `v0.1.0` tag or release exists as of 2026-11-30. `git ls-remote --tags origin` returns no tags.
+- The last verified code baseline is commit `6d638bdcbc056cf828be25c1645cc46a70452e60` (GitHub Actions run `46499103977` passed on Ubuntu/macOS/Windows); no `v0.1.0` tag or release exists as of 2026-11-30. `git ls-remote --tags origin` returns no tags.
 - Tagging `v0.1.0` and publishing official release notes on GitHub remain pending until all prior release gates (Steps 6, 8, and 9) are fully satisfied.
 
 ---
@@ -101,8 +102,9 @@ flowchart LR
 - [x] Historical evidence (superseded): [GitHub Actions run `46297191361`](https://github.com/divyesh01/secure-review-skills/actions/runs/46297191361) passed the validator and unit-test job on `main` at commit `0b0306e09973f12eb89c110e172b8d369ac0a238`; retained for history only.
 - [x] Historical evidence (superseded): [GitHub Actions run `46345067139`](https://github.com/divyesh01/secure-review-skills/actions/runs/46345067139) passed the validator and unit-test job on `main` at commit `3c1be3fa2e8deddc8e1115df4b929293b640a1e2`; that commit is no longer the `main` head, so it is retained for history only.
 - [x] Historical evidence (superseded): [GitHub Actions run `46362605021`](https://github.com/divyesh01/secure-review-skills/actions/runs/46362605021) passed the validator and unit-test job on `main` at commit `4aa17d2`. That commit is no longer the `main` head, so it is retained for history only.
-- [x] Commit `5a28cfd` verified green: [GitHub Actions run `46469934503`](https://github.com/divyesh01/secure-review-skills/actions/runs/46469934503) succeeded on that commit (verified 2026-11-30).
-- [x] Mark Step 7 complete for pushed candidate at `5a28cfd`. No separate candidate branch exists; the release candidate was pushed to `main` at `5a28cfd`.
+- [x] Commit `5a28cfd` verified green: [GitHub Actions run `46469934503`](https://github.com/divyesh01/secure-review-skills/actions/runs/46469934503) succeeded on that commit (verified 2026-11-30); retained for history only.
+- [x] Commit `6d638bdcbc056cf828be25c1645cc46a70452e60` verified green: [GitHub Actions run `46499103977`](https://github.com/divyesh01/secure-review-skills/actions/runs/46499103977) passed validation and unit-test jobs on Ubuntu, macOS, and Windows on that commit (verified 2026-11-30).
+- [x] Mark Step 7 complete for pushed candidate at `6d638bdcbc056cf828be25c1645cc46a70452e60`. No separate candidate branch exists; the release candidate was pushed to `main` at `6d638bdcbc056cf828be25c1645cc46a70452e60`.
 
 ### Gate 3: Multi-Host Runtime Verification (Step 8)
 - [ ] Resolve local environment/auth blockers for at least two target hosts (e.g., authenticated Claude Code session and functional Codex runtime environment).

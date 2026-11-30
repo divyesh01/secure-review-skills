@@ -213,7 +213,7 @@ References: [evals/rubric.md](evals/rubric.md), [evals/fixtures/expected-results
 | Anthropic Claude Code | `.claude/skills/<skill-name>/` | `~/.claude/skills/<skill-name>/` |
 | GitHub Copilot | `.github/skills/`, `.agents/skills/`, or `.claude/skills/` | `~/.copilot/skills/` or `~/.agents/skills/` |
 
-Documented install paths only; runtime host compatibility is explicitly unverified, and there are no published benchmark results. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+Documented install paths only; runtime host compatibility is explicitly unverified. A supplemental OpenCode offline structural smoke test and skill discovery check passed, but this is not an officially supported host and does not constitute runtime validation for Codex/Claude/Copilot (Codex sandbox setup failed, Claude Code unauthenticated, Copilot CLI unavailable). No benchmark results are published. See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 Pre-release status (v0.1.0 pending): [docs/RELEASE_READINESS.md](docs/RELEASE_READINESS.md).
 
@@ -232,7 +232,7 @@ Pre-release status (v0.1.0 pending): [docs/RELEASE_READINESS.md](docs/RELEASE_RE
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - [SECURITY.md](SECURITY.md)
-- Report a bug, request a feature, or report host compatibility via the [issue forms](https://github.com/divyesh01/secure-review-skills/issues/new/choose); blank issues are welcome too. Tester feedback: use the [Tester feedback issue form](https://github.com/divyesh01/secure-review-skills/issues/new?template=user_feedback.yml) (structured on [docs/FEEDBACK_TEMPLATE.md](docs/FEEDBACK_TEMPLATE.md)). Security vulnerabilities: [SECURITY.md](SECURITY.md) only.
+- Report a bug, request a feature, or report host compatibility via the [issue forms](https://github.com/divyesh01/secure-review-skills/issues/new/choose); blank issues are welcome too. Tester feedback: use the [Tester feedback issue form](https://github.com/divyesh01/secure-review-skills/issues/new?template=user_feedback.yml) (structured on [docs/FEEDBACK_TEMPLATE.md](docs/FEEDBACK_TEMPLATE.md)) or see the open request for independent testers in [issue #1](https://github.com/divyesh01/secure-review-skills/issues/1). Security vulnerabilities: [SECURITY.md](SECURITY.md) only.
 
 ## Maintainer
 
