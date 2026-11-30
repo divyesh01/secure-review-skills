@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Refresh readiness CI evidence with the all-platform run for commit `0e99ae7`.
 - Add an accessible terminal-style SVG of the verified diff-scoped sample-check output to the README; clarify it checks structure/coordinates, not semantic correctness.
 - Update the readiness snapshot with the successful Ubuntu/macOS/Windows CI run for commit `0449298`.
 - Add **First-Visitor Audit: Ten Project Rules** section to `docs/RELEASE_READINESS.md` with evidence-grounded statuses and gaps; no code changes.
