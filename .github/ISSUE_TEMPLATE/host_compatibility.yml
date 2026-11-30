@@ -1,0 +1,59 @@
+name: Host compatibility report
+description: Report whether the skills load and run in a specific agent host (Codex, Claude Code, Copilot, other).
+title: "[host]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Runtime host compatibility is currently **unverified** — see [docs/COMPATIBILITY.md](https://github.com/divyesh01/secure-review-skills/blob/main/docs/COMPATIBILITY.md). Reports like this are how we verify it. Do not paste secrets, tokens, or live target details.
+  - type: input
+    id: host
+    attributes:
+      label: Host and version
+      placeholder: e.g. OpenAI Codex CLI 0.171.0, Claude Code 2.1.266, GitHub Copilot CLI
+    validations:
+      required: true
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: Install method
+      options:
+        - bundled installer (scripts/install_skills.py)
+        - manual copy
+        - gh skill install
+        - other
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Install scope
+      options:
+        - project (--project-dir)
+        - user-wide (--user)
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - "works: skills discovered and produced a review"
+        - "partially works: loaded but with problems (describe below)"
+        - "does not work"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: Which skills were loaded, the prompt used (synthetic fixture or your own diff), and any errors. Use the bundled synthetic fixtures where possible.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment notes
+      description: OS, auth state, sandbox settings — anything that might explain the result. No credentials.
+    validations:
+      required: false

@@ -1,0 +1,48 @@
+name: Tester feedback
+description: Public feedback on trying the skills in your agent host. Structured on docs/FEEDBACK_TEMPLATE.md.
+title: "[feedback]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Secure Review Skills. This form is for **non-sensitive workflow outcomes and friction only** — how the skills loaded, ran, or produced output in your host.
+        **Do not paste source code, credentials, tokens, personal data, or customer data.** Use the bundled synthetic fixtures (`evals/fixtures/`) and describe results in your own words; security vulnerabilities go privately through [SECURITY.md](https://github.com/divyesh01/secure-review-skills/blob/main/SECURITY.md).
+  - type: input
+    id: host
+    attributes:
+      label: Agent host and version
+      placeholder: e.g. Codex CLI 0.171.0, Claude Code 2.1.266, GitHub Copilot CLI
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Overall outcome
+      options:
+        - "worked as expected"
+        - "worked with friction (describe below)"
+        - "did not work"
+    validations:
+      required: true
+  - type: textarea
+    id: what-worked
+    attributes:
+      label: What worked?
+      description: Which skills or workflows helped, and what the output got right. Reference fixtures by name, not by pasting code.
+    validations:
+      required: false
+  - type: textarea
+    id: friction
+    attributes:
+      label: Friction or confusing instructions
+      description: Where the workflow broke down or instructions were unclear. Describe in your own words; do not paste source code or output containing sensitive data.
+    validations:
+      required: false
+  - type: textarea
+    id: suggestions
+    attributes:
+      label: Suggested improvement
+      description: One concrete change that would help. Synthetic examples only.
+    validations:
+      required: false

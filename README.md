@@ -4,6 +4,8 @@
 
 Four passive skills for static API authorization review in local source code. They read target source files only; they do not run the target app or tests or send network traffic. Within the inspected source scope, their instructions cover REST, GraphQL, and gRPC paths, including nested resolvers and RPCs.
 
+If these skills are useful to you, consider starring this repository.
+
 ## Contents
 
 - [Quick start](#quick-start)
@@ -161,6 +163,7 @@ Pre-release status (v0.1.0 pending): [docs/RELEASE_READINESS.md](docs/RELEASE_RE
 
 ## Project docs
 
+- [Roadmap](ROADMAP.md)
 - [Project brief](docs/PROJECT_BRIEF.md)
 - [AppSec reviewer guide](docs/APPSEC_REVIEWER_GUIDE.md)
 - [Compatibility](docs/COMPATIBILITY.md)
@@ -171,7 +174,9 @@ Pre-release status (v0.1.0 pending): [docs/RELEASE_READINESS.md](docs/RELEASE_RE
 ## Contributing and security
 
 - [CONTRIBUTING.md](CONTRIBUTING.md)
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - [SECURITY.md](SECURITY.md)
+- Report a bug, request a feature, or report host compatibility via the [issue forms](https://github.com/divyesh01/secure-review-skills/issues/new/choose); blank issues are welcome too. Tester feedback: use the [Tester feedback issue form](https://github.com/divyesh01/secure-review-skills/issues/new?template=user_feedback.yml) (structured on [docs/FEEDBACK_TEMPLATE.md](docs/FEEDBACK_TEMPLATE.md)). Security vulnerabilities: [SECURITY.md](SECURITY.md) only.
 
 ## Maintainer
 

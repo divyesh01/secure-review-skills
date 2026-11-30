@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a problem with the skills, installer, validator, evaluator, or docs.
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not include secrets, credentials, or live exploit details — security vulnerabilities go through [SECURITY.md](https://github.com/divyesh01/secure-review-skills/blob/main/SECURITY.md) privately.
+  - type: input
+    id: component
+    attributes:
+      label: Component
+      description: Which part is affected?
+      placeholder: e.g. authorization-review skill, scripts/install_skills.py, validate_skills.py, docs
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what actually happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands or prompts used, from the repository root where possible.
+      placeholder: |
+        1. python scripts/validate_skills.py
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Actual output or error
+      description: Paste the relevant output. Redact any secrets before pasting.
+  - type: input
+    id: host
+    attributes:
+      label: Environment
+      description: Host/CLI and version if relevant (e.g. Codex CLI 0.171.0), OS.
+    validations:
+      required: false

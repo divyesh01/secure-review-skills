@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose a new skill, workflow improvement, or tooling change.
+title: "[feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep proposals scoped to one focused change, per [CONTRIBUTING.md](https://github.com/divyesh01/secure-review-skills/blob/main/CONTRIBUTING.md). All examples must use synthetic data — never real credentials or customer data.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or gap
+      description: What is missing or awkward today? Which workflow does it affect?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What should change, and how would it preserve the passive local-source review boundaries?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches you weighed and why you prefer this one.
+    validations:
+      required: false

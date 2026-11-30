@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability (private)
+    url: https://github.com/divyesh01/secure-review-skills/security
+    about: Report a security defect privately per SECURITY.md. Never post exploit details or secrets in public issues.
+  - name: Tester feedback
+    url: https://github.com/divyesh01/secure-review-skills/issues/new?template=user_feedback.yml
+    about: Public feedback form for trying the skills in your agent host; non-sensitive outcomes only. Full template at docs/FEEDBACK_TEMPLATE.md.
