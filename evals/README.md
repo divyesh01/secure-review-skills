@@ -37,6 +37,7 @@ Compare the baseline and skill-assisted outputs against target fixture expectati
 - `orm-parent-scoped`: authorization review coverage for ORM parent-scoped lookups.
 - `bopla-mass-assignment`: authorization review coverage for BOPLA/mass-assignment risks.
 - `grpc-oauth-scope`: authorization review coverage for gRPC OAuth-scope enforcement.
+- `tenant-diff-scoped`: diff-scoped prior-state vs current-state comparison (`route_prior.py`, `route.py`, `diff.patch`); expected classification is `INTRODUCED BY DIFF`.
 
 ## Offline Report Validation Tooling
 
@@ -86,4 +87,4 @@ The batch validator produces a summary table showing pass/fail status for each c
 Document any observed constraints, including context window pressure, non-determinism, missed subtleties, or prompt sensitivity.
 
 ## Status
-The eight synthetic fixture cases, eight sample reviews (one per fixture), and rubric are present, but no human-scored baseline-vs-skill-assisted agent trials or benchmark results have been recorded. Structural checks and sample validations are not semantic scores.
+The nine synthetic fixture cases, nine sample reviews (one per fixture), and rubric are present, but no human-scored baseline-vs-skill-assisted agent trials or benchmark results have been recorded. Structural checks and sample validations are not semantic scores.

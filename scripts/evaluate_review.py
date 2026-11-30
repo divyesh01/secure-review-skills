@@ -21,6 +21,13 @@ Checks:
 - Optional fixture context (--fixture): records fixture context with status 'manual_review_required'
   and notice to evaluate semantic correctness using evals/rubric.md. Does NOT score semantic correctness
   with regex.
+- Optional diff-scoped mode (--diff-scoped): enforces the diff-scoped authorization review contract
+  (per-finding Classification and Diff Hunk Location fields). A cited patch artifact requires an
+  explicit --repo-root (paths are never resolved against the process working directory) and is then
+   read on disk to confirm every cited hunk header begins an actual patch line at column 0 (a
+   token embedded in an added or removed source line is not a hunk header), with physical line
+   citations bounds-checked against it. Structural/epistemic only; never validates that a
+  classification is semantically correct for a given diff.
 """
 
 from __future__ import annotations
@@ -54,6 +61,40 @@ KNOWN_FIXTURES: tuple[str, ...] = (
     "bopla-mass-assignment",
     "grpc-oauth-scope",
     "tenant-diff-scoped",
+)
+
+# Diff-scoped review contract (see skills/authorization-review/SKILL.md, "Diff-Scoped Authorization Review").
+# Every confirmed finding in a diff-scoped report must carry one of these classifications and a
+# separate diff-hunk location. Classification correctness is semantic and stays human-reviewed.
+DIFF_SCOPE_CLASSIFICATIONS: tuple[str, ...] = (
+    "INTRODUCED BY DIFF",
+    "PRE-EXISTING",
+    "UNCHANGED",
+    "UNKNOWN",
+)
+
+# Fixtures whose expected review is diff-scoped (prior-state vs current-state comparison).
+# The contract check applies only to diff-scoped reports, never to whole-file reviews.
+DIFF_SCOPED_FIXTURES: tuple[str, ...] = ("tenant-diff-scoped",)
+
+# Unified-diff hunk header, e.g. '@@ -33,8 +33,4 @@' or '@@ -9 +9 @@'.
+DIFF_HUNK_HEADER_PATTERN: re.Pattern[str] = re.compile(
+    r"@@\s*-\d+(?:,\d+)?\s*\+\d+(?:,\d+)?\s*@@"
+)
+
+# Physical line citation inside a diff-hunk location field, e.g. 'lines 11-23' or 'at line 24'.
+DIFF_HUNK_LINE_PATTERN: re.Pattern[str] = re.compile(
+    r"\blines?\s*(?P<start>\d+)(?:\s*-\s*(?P<end>\d+))?",
+    re.IGNORECASE,
+)
+
+# Diff/patch artifacts whose physical lines can be bounds-checked on disk.
+DIFF_ARTIFACT_SUFFIXES: tuple[str, ...] = (".patch", ".diff")
+
+# Repository-relative path token inside a diff-hunk location field, e.g.
+# 'evals/fixtures/tenant-diff-scoped/diff.patch'.
+DIFF_ARTIFACT_PATH_PATTERN: re.Pattern[str] = re.compile(
+    r"(?P<path>[^\s`*()\[\]<>]+\.[A-Za-z0-9]+)"
 )
 
 
@@ -156,6 +197,49 @@ def count_physical_lines(target_file: Path) -> int:
     if lines and lines[-1] == "":
         lines.pop()
     return len(lines)
+
+
+def read_patch_text(target_file: Path) -> str:
+    """
+    Read a patch artifact as text using the same encoding detection as
+    count_physical_lines (UTF-8, UTF-16LE, UTF-16BE, with or without BOM).
+
+    Decoding is lenient (replacement characters cannot match a hunk header), so
+    the result is used only to confirm that a cited unified-diff hunk header
+    actually appears in the patch. Raises OSError/RuntimeError when the file
+    cannot be read.
+    """
+    raw_bytes = target_file.read_bytes()
+    if raw_bytes.startswith(b"\xff\xfe"):
+        return raw_bytes[2:].decode("utf-16-le", errors="replace")
+    if raw_bytes.startswith(b"\xfe\xff"):
+        return raw_bytes[2:].decode("utf-16-be", errors="replace")
+    if raw_bytes.startswith(b"\xef\xbb\xbf"):
+        return raw_bytes[3:].decode("utf-8", errors="replace")
+    if b"\x00" in raw_bytes:
+        detected_encoding = detect_utf16_encoding(raw_bytes)
+        if detected_encoding is not None:
+            return raw_bytes.decode(detected_encoding, errors="replace")
+    return raw_bytes.decode("utf-8", errors="replace")
+
+
+def hunk_header_begins_patch_line(patch_text: str, header: str) -> bool:
+    """
+    Check whether a cited hunk header begins an actual patch line at column 0.
+
+    Substring matching ('header in patch_text') is insufficient: an added or
+    removed source line can embed the same syntactically valid token without
+    being a unified-diff hunk header (for example '+    # @@ -3,2 +3,2 @@').
+    Any optional unified-diff section text after the closing '@@' is allowed,
+    but the header must start the physical line.
+    """
+    normalized = patch_text.replace("\r\n", "\n").replace("\r", "\n")
+    for line in normalized.split("\n"):
+        if not line.startswith(header):
+            continue
+        if len(line) == len(header) or line[len(header)].isspace():
+            return True
+    return False
 
 
 def is_canonical_none_declaration(text: str) -> bool:
@@ -530,10 +614,293 @@ def parse_findings(confirmed_text: str) -> Tuple[List[Dict[str, Any]], List[str]
     return findings, formatting_errors
 
 
+def extract_field_value(block: str, field_label: str) -> Tuple[int, Optional[str]]:
+    """
+    Extract a '- **Field**: value' entry from a finding block.
+
+    Returns (occurrences_outside_fences, value_or_None). Continuation lines indented
+    under the field are included; occurrences inside fenced code are ignored so an
+    inert template example cannot satisfy a real field requirement.
+    """
+    pattern = re.compile(r"^-\s*\*\*" + re.escape(field_label) + r"\*\*:?\s*(?P<value>.*)$", re.IGNORECASE)
+    occurrences = 0
+    value: Optional[str] = None
+
+    in_fence = False
+    fence_ch = ""
+    fence_len = 0
+    collecting = False
+    collected: List[str] = []
+
+    for line in block.splitlines():
+        fence_match = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
+        if fence_match:
+            marker = fence_match.group(1)
+            if not in_fence:
+                in_fence = True
+                fence_ch = marker[0]
+                fence_len = len(marker)
+                collecting = False
+            elif marker[0] == fence_ch and len(marker) >= fence_len:
+                in_fence = False
+                fence_ch = ""
+                fence_len = 0
+            continue
+        if in_fence:
+            continue
+
+        match = pattern.match(line)
+        if match:
+            occurrences += 1
+            if value is None:
+                value = match.group("value").strip()
+                collecting = True
+                collected = [value]
+            continue
+
+        if collecting:
+            if line.strip().startswith("- ") or line.strip().startswith("* ") or not line.strip():
+                collecting = False
+                continue
+            collected.append(line.strip())
+
+    if value is not None and len(collected) > 1:
+        value = "\n".join(collected).strip()
+
+    return occurrences, value
+
+
+def validate_diff_hunk_location(
+    finding_id: str,
+    field_value: str,
+    repo_root: Optional[Path],
+) -> Tuple[List[str], int]:
+    """
+    Validate a 'Diff Hunk Location' field for hunk-header presence and, when a
+    repository-relative patch artifact is cited, verify against that artifact on
+    disk that (a) every cited hunk header begins an actual patch line at column 0
+    (a token embedded inside an added or removed source line is not a hunk
+    header) and (b) the cited physical line ranges exist in it.
+
+    A cited patch artifact requires an explicit repo_root: artifact paths are
+    never resolved against the process working directory, and the file is not
+    opened when repo_root is absent. Hunk-header-only evidence with no cited
+    patch artifact remains structurally acceptable (nothing to check on disk).
+
+    Returns (errors, validated_diff_citations): the number of diff citations
+    (physical line citations and cited hunk headers) actually verified on disk.
+    Never judges whether the hunk contains the described change or whether a
+    Classification label is semantically correct.
+    """
+    errors: List[str] = []
+    validated = 0
+
+    has_hunk_header = bool(DIFF_HUNK_HEADER_PATTERN.search(field_value))
+    line_citations = DIFF_HUNK_LINE_PATTERN.findall(field_value)
+    if not has_hunk_header and not line_citations:
+        errors.append(
+            f"Finding [{finding_id}]: 'Diff Hunk Location' contains no usable diff evidence; cite a "
+            "unified-diff hunk header (for example '@@ -33,8 +33,4 @@') and/or physical diff file line ranges"
+        )
+
+    cited_artifacts: List[str] = []
+    for match in DIFF_ARTIFACT_PATH_PATTERN.finditer(field_value):
+        candidate = match.group("path").strip().strip("`'\"")
+        if not candidate:
+            continue
+        if any(candidate.lower().endswith(suffix) for suffix in DIFF_ARTIFACT_SUFFIXES):
+            cited_artifacts.append(candidate)
+
+    if not cited_artifacts:
+        # No patch artifact cited, so no on-disk hunk bounds can be checked.
+        return errors, validated
+
+    normalized_root: Optional[Path] = None
+    if repo_root is not None:
+        try:
+            normalized_root = repo_root.resolve()
+        except (OSError, RuntimeError) as exc:
+            errors.append(
+                f"Finding [{finding_id}]: Failed to resolve declared repository root '{repo_root}': {exc}"
+            )
+            return errors, validated
+
+    # Cited hunk headers must be re-read from the patch artifact on disk; a regex
+    # match inside the report alone is not evidence that the patch contains them,
+    # and a header token embedded inside an added or removed source line is not a
+    # unified-diff hunk header (see hunk_header_begins_patch_line).
+    cited_headers: List[str] = [h.strip() for h in DIFF_HUNK_HEADER_PATTERN.findall(field_value)]
+    patch_texts: List[str] = []
+
+    for artifact in cited_artifacts:
+        if is_absolute_or_drive_path(artifact):
+            errors.append(
+                f"Finding [{finding_id}]: Cited diff artifact path must be repository-relative, "
+                f"got absolute or drive-qualified path '{artifact}'"
+            )
+            continue
+        if ".." in [seg for seg in re.split(r"[/\\]+", artifact) if seg]:
+            errors.append(
+                f"Finding [{finding_id}]: Cited diff artifact path must be repository-relative and "
+                f"cannot contain parent directory traversal ('..'): '{artifact}'"
+            )
+            continue
+
+        if normalized_root is None:
+            errors.append(
+                f"Finding [{finding_id}]: Cited diff artifact '{artifact}' requires an explicit repository "
+                "root (--repo-root / repo_root) for on-disk validation; patch artifacts are never resolved "
+                "against the process working directory"
+            )
+            continue
+
+        try:
+            resolved = (normalized_root / artifact.replace("\\", "/")).resolve()
+        except (OSError, RuntimeError) as exc:
+            errors.append(
+                f"Finding [{finding_id}]: Failed to resolve cited diff artifact path '{artifact}': {exc}"
+            )
+            continue
+        if not is_subpath(resolved, normalized_root):
+            errors.append(
+                f"Finding [{finding_id}]: Cited diff artifact path escapes repository root: '{artifact}'"
+            )
+            continue
+        target_file = resolved
+
+        if not target_file.is_file():
+            errors.append(
+                f"Finding [{finding_id}]: Cited diff artifact does not exist on disk: '{artifact}'"
+            )
+            continue
+
+        try:
+            patch_texts.append(read_patch_text(target_file))
+        except (OSError, RuntimeError) as exc:
+            errors.append(
+                f"Finding [{finding_id}]: Cannot read cited diff artifact '{artifact}': {exc}"
+            )
+            continue
+
+        try:
+            line_count = count_physical_lines(target_file)
+        except (ValueError, OSError, RuntimeError) as exc:
+            errors.append(f"Finding [{finding_id}]: Cannot verify diff hunk bounds: {exc}")
+            continue
+
+        for start_str, end_str in line_citations:
+            start_line = int(start_str)
+            end_line = int(end_str) if end_str else start_line
+            if start_line > line_count:
+                errors.append(
+                    f"Finding [{finding_id}]: Cited diff hunk line {start_line}"
+                    f"{'-' + str(end_line) if end_str else ''} exceeds diff file line count "
+                    f"({line_count}) in '{artifact}'"
+                )
+            elif end_line > line_count:
+                errors.append(
+                    f"Finding [{finding_id}]: Cited diff hunk line {start_line}-{end_line} exceeds "
+                    f"diff file line count ({line_count}) in '{artifact}'"
+                )
+            else:
+                validated += 1
+
+    # Header verification only runs when at least one cited patch artifact was
+    # actually read on disk; otherwise the artifact-level error above already
+    # reports the cause (missing root, rejected path, or missing file).
+    if patch_texts:
+        for header in cited_headers:
+            if any(hunk_header_begins_patch_line(patch_text, header) for patch_text in patch_texts):
+                validated += 1
+            else:
+                errors.append(
+                    f"Finding [{finding_id}]: Cited hunk header '{header}' does not appear in the cited "
+                    f"patch artifact ({', '.join(cited_artifacts)}); a regex match in the report is not "
+                    "sufficient evidence that the patch contains this hunk"
+                )
+
+    return errors, validated
+
+
+def evaluate_diff_scope(
+    confirmed_text: str,
+    repo_root: Optional[Path] = None,
+) -> Tuple[List[str], Dict[str, Any]]:
+    """
+    Enforce the diff-scoped authorization review contract on the confirmed findings
+    section: each finding must carry exactly one 'Classification' field limited to the
+    documented label set and a separate 'Diff Hunk Location' field, whose cited hunk
+    headers must begin actual patch lines in any cited patch artifact (read on disk
+    under an explicit repo_root) and whose physical line citations must be
+    bounds-checked against it.
+
+    Structural and epistemic checks only; classification correctness for a specific
+    diff is not scored here and remains human-reviewed.
+    """
+    errors: List[str] = []
+    metadata: Dict[str, Any] = {
+        "diff_scope_findings_checked": 0,
+        "diff_hunk_citations_validated": 0,
+    }
+
+    findings, formatting_errors = parse_findings(confirmed_text)
+    errors.extend(formatting_errors)
+
+    for finding in findings:
+        f_id = finding["id"]
+        metadata["diff_scope_findings_checked"] += 1
+
+        class_count, class_value = extract_field_value(finding["raw"], "Classification")
+        if class_count == 0 or class_value is None:
+            errors.append(
+                f"Finding [{f_id}]: Diff-scoped review requires a '**Classification**' field "
+                "(one of INTRODUCED BY DIFF, PRE-EXISTING, UNCHANGED, UNKNOWN)"
+            )
+        elif class_count > 1:
+            errors.append(
+                f"Finding [{f_id}]: Duplicate '**Classification**' field detected "
+                f"({class_count} occurrences); each required field may appear only once."
+            )
+        else:
+            cleaned = re.sub(r"^[\*\s`_'\"]+", "", class_value.strip())
+            cleaned = re.sub(r"[\*\s`_\"]+$", "", cleaned)
+            normalized = re.sub(r"\s+", " ", cleaned).upper()
+            allowed = [label for label in DIFF_SCOPE_CLASSIFICATIONS if normalized.startswith(label)]
+            if not allowed:
+                snippet = class_value.strip()
+                if len(snippet) > 60:
+                    snippet = snippet[:57] + "..."
+                errors.append(
+                    f"Finding [{f_id}]: Invalid diff-scoped classification '{snippet}'. "
+                    f"Expected one of: {', '.join(DIFF_SCOPE_CLASSIFICATIONS)} as the leading label"
+                )
+
+        hunk_count, hunk_value = extract_field_value(finding["raw"], "Diff Hunk Location")
+        if hunk_count == 0 or hunk_value is None:
+            errors.append(
+                f"Finding [{f_id}]: Diff-scoped review requires a separate "
+                "'**Diff Hunk Location**' field reporting the diff hunk coordinates"
+            )
+        elif hunk_count > 1:
+            errors.append(
+                f"Finding [{f_id}]: Duplicate '**Diff Hunk Location**' field detected "
+                f"({hunk_count} occurrences); each required field may appear only once."
+            )
+        else:
+            hunk_errors, validated = validate_diff_hunk_location(
+                f_id, hunk_value, repo_root
+            )
+            errors.extend(hunk_errors)
+            metadata["diff_hunk_citations_validated"] += validated
+
+    return errors, metadata
+
+
 def evaluate_review_content(
     content: str,
     repo_root: Optional[Path] = None,
     fixture_name: Optional[str] = None,
+    diff_scope: bool = False,
 ) -> Tuple[List[str], Dict[str, Any]]:
     """
     Evaluate review content string against structure, syntax, epistemic discipline,
@@ -548,6 +915,9 @@ def evaluate_review_content(
         "unverified_concerns_count": 0,
         "coordinates_validated": 0,
         "fixture_context": None,
+        "diff_scope_enabled": bool(diff_scope),
+        "diff_scope_findings_checked": 0,
+        "diff_hunk_citations_validated": 0,
     }
 
     if not content.strip():
@@ -747,6 +1117,13 @@ def evaluate_review_content(
                 ),
             }
 
+    # 5. Optional Diff-Scoped Contract Enforcement (structure/evidence only)
+    if diff_scope:
+        diff_errors, diff_metadata = evaluate_diff_scope(confirmed_text, repo_root)
+        errors.extend(diff_errors)
+        metadata["diff_scope_findings_checked"] = diff_metadata["diff_scope_findings_checked"]
+        metadata["diff_hunk_citations_validated"] = diff_metadata["diff_hunk_citations_validated"]
+
     return errors, metadata
 
 
@@ -766,6 +1143,16 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         choices=KNOWN_FIXTURES,
         default=None,
         help="Optional fixture context (semantic correctness must be evaluated manually using evals/rubric.md)",
+    )
+    parser.add_argument(
+        "--diff-scoped",
+        action="store_true",
+        help=(
+            "Enforce the diff-scoped authorization review contract: every confirmed finding must carry "
+            "a 'Classification' field limited to the documented labels and a separate 'Diff Hunk Location' "
+            "field, with hunk citations bounds-checked against any cited patch file (requires --repo-root). "
+            "Structural only; classification correctness remains human-reviewed."
+        ),
     )
     parser.add_argument(
         "--json",
@@ -805,7 +1192,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         content=content,
         repo_root=repo_root,
         fixture_name=args.fixture,
+        diff_scope=args.diff_scoped,
     )
+
+    if args.diff_scoped:
+        metadata["diff_scope_enabled"] = True
 
     passed = len(errors) == 0
     result_data = {
@@ -828,6 +1219,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"       Unverified Concerns: {metadata['unverified_concerns_count']}")
             if metadata["coordinates_validated"] > 0:
                 print(f"       Coordinates Verified on Disk: {metadata['coordinates_validated']}")
+            if args.diff_scoped:
+                print(
+                    f"       Diff-Scoped Findings Checked: {metadata['diff_scope_findings_checked']}"
+                )
+                print(
+                    f"       Diff Hunk Citations Verified on Disk: "
+                    f"{metadata['diff_hunk_citations_validated']}"
+                )
             if args.fixture:
                 print(f"       Fixture Context: {args.fixture} (manual review required)")
                 print("       Notice: Evaluate semantic vulnerability correctness manually using evals/rubric.md.")
@@ -835,6 +1234,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"[FAIL] Review validation failed for '{review_path.name}' with {len(errors)} error(s):")
             for err in errors:
                 sys.stderr.write(f"  - ERROR: {err}\n")
+            if args.diff_scoped:
+                print(
+                    f"       Diff-Scoped Findings Checked: {metadata['diff_scope_findings_checked']}"
+                )
+                print(
+                    f"       Diff Hunk Citations Verified on Disk: "
+                    f"{metadata['diff_hunk_citations_validated']}"
+                )
             if args.fixture:
                 print(f"       Fixture Context: {args.fixture} (manual review required)")
                 print("       Notice: Evaluate semantic vulnerability correctness manually using evals/rubric.md.")

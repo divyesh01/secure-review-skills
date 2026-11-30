@@ -4,6 +4,12 @@ Batch Validator for Secure Review Skills Evaluation.
 
 Validates multiple review reports and fixtures in a single run, producing
 a summary table and optional JSON output for CI/CD integration.
+
+The optional --diff-scoped flag additionally enforces the diff-scoped
+authorization review contract (per-finding Classification and Diff Hunk
+Location fields) on every sample review. Structural and epistemic checks
+only; classification correctness is never scored by regex and remains
+human-reviewed against evals/rubric.md and evals/fixtures/expected-results.md.
 """
 
 from __future__ import annotations
@@ -67,6 +73,7 @@ def validate_single_review(
     review_path: Path,
     repo_root: Path,
     fixture_name: str | None = None,
+    diff_scoped: bool = False,
 ) -> dict[str, Any]:
     """Validate a single review file and return structured results."""
     try:
@@ -83,6 +90,7 @@ def validate_single_review(
         content=content,
         repo_root=repo_root,
         fixture_name=fixture_name,
+        diff_scope=diff_scoped,
     )
 
     return {
@@ -93,8 +101,13 @@ def validate_single_review(
     }
 
 
-def validate_all_samples(repo_root: Path) -> list[dict[str, Any]]:
-    """Validate all sample review files."""
+def validate_all_samples(repo_root: Path, diff_scoped: bool = False) -> list[dict[str, Any]]:
+    """Validate all sample review files, optionally enforcing the diff-scoped contract.
+
+    The diff-scoped contract applies only to reports for diff-scoped fixtures
+    (whole-file reviews are not diff-scoped reports and are never required to
+    carry diff-hunk fields).
+    """
     results: list[dict[str, Any]] = []
     samples_dir = repo_root / "evals" / "samples"
 
@@ -109,7 +122,10 @@ def validate_all_samples(repo_root: Path) -> list[dict[str, Any]]:
             })
             continue
 
-        result = validate_single_review(review_path, repo_root, fixture_name)
+        apply_diff_scope = (
+            diff_scoped and fixture_name in evaluate_review.DIFF_SCOPED_FIXTURES
+        )
+        result = validate_single_review(review_path, repo_root, fixture_name, apply_diff_scope)
         result["fixture"] = fixture_name
         result["sample"] = sample_name
         results.append(result)
@@ -220,6 +236,9 @@ Examples:
   # Combine flags: validate samples AND fixtures, skip skills
   python scripts/batch_validate.py --repo-root . --samples-only --fixtures-only
 
+  # Also enforce the diff-scoped authorization review contract on every sample
+  python scripts/batch_validate.py --repo-root . --diff-scoped
+
   # JSON output for CI/CD
   python scripts/batch_validate.py --repo-root . --json
 
@@ -227,6 +246,7 @@ Notes:
   - Selector flags (--samples-only, --fixtures-only, --skills-only) can be combined
     to validate multiple components together.
   - Omitting all selector flags runs all validations (samples, fixtures, skills).
+  - --diff-scoped adds the diff-scoped contract check to sample validation only.
         """,
     )
     parser.add_argument(
@@ -255,6 +275,16 @@ Notes:
         action="store_true",
         help="Output results in machine-readable JSON format",
     )
+    parser.add_argument(
+        "--diff-scoped",
+        action="store_true",
+        help=(
+            "Also enforce the diff-scoped authorization review contract on sample reviews for "
+            "diff-scoped fixtures (per-finding Classification and Diff Hunk Location fields, hunk "
+            "citations checked against cited patch files). Structural only; semantic correctness "
+            "remains human-reviewed."
+        ),
+    )
     args = parser.parse_args(argv)
 
     # Determine repo root
@@ -267,7 +297,7 @@ Notes:
     results: list[dict[str, Any]] = []
 
     if args.samples_only or (not args.fixtures_only and not args.skills_only):
-        results.extend(validate_all_samples(repo_root))
+        results.extend(validate_all_samples(repo_root, args.diff_scoped))
 
     if args.fixtures_only or (not args.samples_only and not args.skills_only):
         results.extend(validate_all_fixtures(repo_root))

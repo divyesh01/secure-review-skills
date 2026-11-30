@@ -67,8 +67,27 @@ For a focused diff-only authorization review of a PR:
 Reference implementations:
 - Skill: `skills/authorization-review/SKILL.md` (diff-scoped mode)
 - Synthetic example: `evals/samples/sample-diff-scoped-review.md`
+- Synthetic fixture: `evals/fixtures/tenant-diff-scoped/` (`route_prior.py`, `route.py`, `diff.patch`)
+- Ground truth: `evals/fixtures/expected-results.md`, Case I (`tenant-diff-scoped`)
 
 > **Caveat**: This workflow is a manual review aid. It does not guarantee detection of all authorization flaws and cannot verify controls outside the provided diff and source files.
+
+#### Diff-Scoped Report Contract (Machine-Checked)
+
+A diff-scoped report produced by this workflow must carry, for every confirmed finding:
+
+- `- **Classification**: <INTRODUCED BY DIFF | PRE-EXISTING | UNCHANGED | UNKNOWN>` — one documented leading label; anything else is malformed.
+- `- **Diff Hunk Location**: <diff file + hunk header and/or physical diff line ranges>` — reported separately from current-source coordinates.
+
+`scripts/evaluate_review.py --diff-scoped` enforces exactly that contract: it rejects missing or duplicated fields, unsupported classification labels, hunk locations with no hunk-header or line evidence, and hunk line citations that exceed the line count of the cited patch file on disk (use `--repo-root .` for that on-disk check). It is a structural check only — it never decides whether a classification is *correct* for that diff; that remains manual review against `evals/fixtures/expected-results.md` and `evals/rubric.md`.
+
+```bash
+# Single diff-scoped report
+python scripts/evaluate_review.py evals/samples/sample-diff-scoped-review.md --repo-root . --fixture tenant-diff-scoped --diff-scoped
+
+# Every diff-scoped sample at once
+python scripts/batch_validate.py --repo-root . --diff-scoped
+```
 
 ### Scenario 2: Multi-Tenant BOLA / IDOR Deep-Dive
 

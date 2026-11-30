@@ -22,6 +22,14 @@ Validates:
 - Absolute paths containing spaces are captured whole (not truncated); traversal with spaces rejected
 - Trailing non-heading finding markers after Safe Remediation fail closed
 - CLI entrypoint exit codes and --json output formatting
+- Diff-scoped contract mode (--diff-scoped): Classification label set, Diff Hunk Location presence,
+  duplicate-field rejection, hunk-header/line-citation evidence, and on-disk patch bounds
+- Cited patch artifacts require an explicit repo_root (never resolved against the process cwd);
+  every cited hunk header must begin an actual patch line at column 0 in the cited patch on disk
+  (a token embedded inside an added source line is not a hunk header)
+- Canonical *(None. explanation)* zero-finding reports pass diff-scoped mode with zero
+  diff-scope findings checked; marker-plus-following-prose stays non-canonical
+- Classification correctness for a specific diff is never scored (no semantic regex pass/fail)
 """
 
 from __future__ import annotations
@@ -32,6 +40,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Dict
 from unittest.mock import patch
 
 # Add scripts directory to sys.path
@@ -83,6 +92,78 @@ VALID_REVIEW_TEMPLATE = """# Security Review Report: Test Target
 - **Runtime Environment**: Container network and cloud IAM.
 - **Data Persistence Layer**: Remote database triggers.
 """
+
+
+DIFF_SCOPED_REVIEW_TEMPLATE = """# Security Review Report: Diff-Scoped Synthetic Target
+
+**Diff Source**: `evals/fixtures/tenant-diff-scoped/diff.patch`
+**Prior State**: `evals/fixtures/tenant-diff-scoped/route_prior.py`
+**Current State**: `evals/fixtures/tenant-diff-scoped/route.py`
+
+## 1. Confirmed Findings
+
+### [FINDING-01] Missing Tenant Scoping — INTRODUCED BY DIFF
+- **Source Coordinates**:
+{{SOURCE_COORDS}}
+- **Traced Evidence Chain**:
+{{CHAIN}}
+- **Diff Hunk Location**: {{HUNK_LOCATION}}
+- **Classification**: {{CLASSIFICATION}}
+- **Affected Asset & Action**: Read access to tenant records.
+- **Impact Rationale**: Authenticated user from Tenant A can read Tenant B records.
+- **Safe Remediation Idea**: Restore tenant scoping in the repository query.
+- **Verification Limit**: Verified within the supplied diff and both source states only.
+
+---
+
+## 2. Unverified Concerns (UNKNOWN / UNVERIFIED)
+
+### [CONCERN-01] Upstream Session Validation
+- **Observed Anchor**: `evals/fixtures/tenant-diff-scoped/route.py:47-51`
+- **Status**: `UNVERIFIED` (Requires inspection of the upstream gateway)
+- **Next Review Step**: Inspect the middleware that mints the trusted auth context.
+
+---
+
+## 3. Out-of-Scope Areas
+
+- **Uninspected Files**: Upstream gateway and deployment configuration.
+- **Runtime Environment**: Container network topology.
+"""
+
+# Default substitution values for DIFF_SCOPED_REVIEW_TEMPLATE placeholders.
+# Defaults cite real repository fixtures so the contract check can bounds-validate
+# source coordinates and the cited patch file against this repository.
+DIFF_SCOPED_REVIEW_DEFAULTS: Dict[str, str] = {
+    "SOURCE_COORDS": (
+        "- Route / Ingress: `evals/fixtures/tenant-diff-scoped/route.py:62`\n"
+        "  - Flawed Logic: `evals/fixtures/tenant-diff-scoped/route.py:35-36`\n"
+        "  - Execution Sink: `evals/fixtures/tenant-diff-scoped/route.py:72`"
+    ),
+    "CHAIN": (
+        "1. Entry: Controller receives untrusted parameter at "
+        "`evals/fixtures/tenant-diff-scoped/route.py:62`.\n"
+        "  2. Context Check: Auth context resolved at "
+        "`evals/fixtures/tenant-diff-scoped/route.py:67`.\n"
+        "  3. Processing: Tenant scoping omitted at "
+        "`evals/fixtures/tenant-diff-scoped/route.py:71-72`.\n"
+        "  4. Execution Sink: Query executed at "
+        "`evals/fixtures/tenant-diff-scoped/route.py:35-36`."
+    ),
+    "HUNK_LOCATION": (
+        "`evals/fixtures/tenant-diff-scoped/diff.patch` lines 11-23 (repository query change, "
+        "hunk header `@@ -33,8 +33,4 @@` at line 11)"
+    ),
+    "CLASSIFICATION": "`INTRODUCED BY DIFF` — prior state enforced tenant scoping.",
+}
+
+DIFF_SCOPED_DEFAULT_CLASSIFICATION_LINE = (
+    "- **Classification**: `INTRODUCED BY DIFF` — prior state enforced tenant scoping."
+)
+DIFF_SCOPED_DEFAULT_HUNK_LINE = (
+    "- **Diff Hunk Location**: `evals/fixtures/tenant-diff-scoped/diff.patch` "
+    "lines 11-23 (repository query change, hunk header `@@ -33,8 +33,4 @@` at line 11)"
+)
 
 
 class TestEvaluateReview(unittest.TestCase):
@@ -782,6 +863,551 @@ None
             self.assertIn("evals/rubric.md", data["metadata"]["fixture_context"]["notice"])
         finally:
             tf_path.unlink()
+
+    # --- Diff-Scoped Contract Mode (--diff-scoped) ---
+
+    def _diff_scoped_review(self, **overrides: str) -> str:
+        """Build a minimal diff-scoped review, substituting the labelled lines."""
+        values: Dict[str, str] = dict(DIFF_SCOPED_REVIEW_DEFAULTS)
+        values.update(overrides)
+        base = DIFF_SCOPED_REVIEW_TEMPLATE
+        for placeholder, value in values.items():
+            base = base.replace(f"{{{{{placeholder}}}}}", value)
+        return base
+
+    def test_diff_scoped_sample_review_passes_contract(self) -> None:
+        """The shipped diff-scoped sample must satisfy the diff-scoped contract end to end."""
+        repo_root = Path(__file__).resolve().parent.parent
+        sample_path = repo_root / "evals" / "samples" / "sample-diff-scoped-review.md"
+        content = sample_path.read_text(encoding="utf-8")
+
+        errors, metadata = evaluate_review.evaluate_review_content(
+            content,
+            repo_root=repo_root,
+            fixture_name="tenant-diff-scoped",
+            diff_scope=True,
+        )
+        self.assertEqual(errors, [], f"Structural errors in diff-scoped sample: {errors}")
+        self.assertTrue(metadata["diff_scope_enabled"])
+        self.assertEqual(metadata["diff_scope_findings_checked"], 1)
+        self.assertGreater(metadata["diff_hunk_citations_validated"], 0)
+
+    def test_diff_scoped_requires_classification_and_hunk_location(self) -> None:
+        """Both contract fields are mandatory in diff-scoped mode; absence must fail closed."""
+        review = self._diff_scoped_review()
+        review = review.replace(
+            DIFF_SCOPED_DEFAULT_CLASSIFICATION_LINE,
+            "- **Note**: `INTRODUCED BY DIFF` — prior state was tenant-scoped.",
+        ).replace(
+            DIFF_SCOPED_DEFAULT_HUNK_LINE,
+            "- **Code Location**: See the diff for coordinate details.",
+        )
+        errors, _ = evaluate_review.evaluate_review_content(review, diff_scope=True)
+        self.assertTrue(
+            any("requires a '**Classification**' field" in e for e in errors),
+            f"Expected missing Classification error, got: {errors}",
+        )
+        self.assertTrue(
+            any("requires a separate '**Diff Hunk Location**' field" in e for e in errors),
+            f"Expected missing Diff Hunk Location error, got: {errors}",
+        )
+
+    def test_diff_scoped_classification_must_use_documented_labels(self) -> None:
+        """Only the four documented classification labels are accepted, in any casing."""
+        valid = [
+            "`INTRODUCED BY DIFF` — regression added by the PR.",
+            "`PRE-EXISTING` — flaw predates the change.",
+            "`UNCHANGED` — no authorization behavior change.",
+            "`UNKNOWN` — insufficient local evidence to classify.",
+            "`introduced by diff` — lowercase labels are accepted.",
+            "`INTRODUCED BY DIFF`",  # label alone
+        ]
+        for value in valid:
+            with self.subTest(classification=value):
+                review = self._diff_scoped_review(CLASSIFICATION=value)
+                errors, _ = evaluate_review.evaluate_review_content(review, diff_scope=True)
+                self.assertEqual(
+                    [e for e in errors if "classification" in e],
+                    [],
+                    f"Valid classification rejected: {value}",
+                )
+
+        invalid = ["`UNCERTAIN` — reviewer is unsure.", "`REGRESSION` — added by the PR.", "n/a"]
+        for value in invalid:
+            with self.subTest(classification=value):
+                review = self._diff_scoped_review(CLASSIFICATION=value)
+                errors, _ = evaluate_review.evaluate_review_content(review, diff_scope=True)
+                self.assertTrue(
+                    any("Invalid diff-scoped classification" in e for e in errors),
+                    f"Invalid classification accepted: {value}",
+                )
+
+    def test_diff_scoped_duplicate_contract_fields_rejected(self) -> None:
+        """Repeating Classification or Diff Hunk Location must fail, not silently use the first."""
+        review = self._diff_scoped_review(
+            CLASSIFICATION=(
+                "`INTRODUCED BY DIFF` — regression added by the PR.\n"
+                "- **Classification**: `UNCHANGED` — conflicting second value."
+            ),
+        )
+        errors, _ = evaluate_review.evaluate_review_content(review, diff_scope=True)
+        self.assertTrue(
+            any("Duplicate '**Classification**' field detected" in e for e in errors),
+            f"Expected duplicate Classification rejection, got: {errors}",
+        )
+
+    def test_diff_scoped_hunk_location_requires_hunk_or_line_evidence(self) -> None:
+        """A hunk location with neither a hunk header nor a line citation has no evidence."""
+        review = self._diff_scoped_review(
+            HUNK_LOCATION="The repository method body changed in this PR."
+        )
+        errors, _ = evaluate_review.evaluate_review_content(review, diff_scope=True)
+        self.assertTrue(
+            any("no usable diff evidence" in e for e in errors),
+            f"Expected missing diff evidence error, got: {errors}",
+        )
+
+    def test_diff_scoped_hunk_evidence_accepted_without_patch_file(self) -> None:
+        """Hunk-header-only evidence passes when no patch artifact is cited for disk checking."""
+        review = self._diff_scoped_review(
+            HUNK_LOCATION="hunk header `@@ -33,8 +33,4 @@` (repository method change)"
+        )
+        errors, metadata = evaluate_review.evaluate_review_content(
+            review, repo_root=None, diff_scope=True
+        )
+        self.assertEqual(errors, [], f"Expected hunk-header-only citation to pass, got: {errors}")
+        self.assertEqual(metadata["diff_hunk_citations_validated"], 0)
+
+    def test_diff_scoped_cited_patch_artifact_requires_explicit_repo_root(self) -> None:
+        """A cited patch artifact must have an explicit repo_root; the file is never opened via cwd."""
+        # 1. In-bounds citation with no repo_root must error without touching disk.
+        review = self._diff_scoped_review()
+        errors, metadata = evaluate_review.evaluate_review_content(
+            review, repo_root=None, diff_scope=True
+        )
+        self.assertTrue(
+            any("requires an explicit repository root" in e for e in errors),
+            f"Expected explicit-root requirement error, got: {errors}",
+        )
+        # The patch exists relative to the repo (cwd during tests) but must not be
+        # opened: no bounds error and no validated citation may be produced.
+        self.assertFalse(any("exceeds diff file line count" in e for e in errors))
+        self.assertEqual(metadata["diff_hunk_citations_validated"], 0)
+
+        # 2. An out-of-bounds line citation with no repo_root must produce ONLY the
+        # root error, proving the patch file is not read to bounds-check it.
+        out_of_bounds = self._diff_scoped_review(
+            HUNK_LOCATION=(
+                "`evals/fixtures/tenant-diff-scoped/diff.patch` lines 999-1000 "
+                "(repository method change)"
+            )
+        )
+        errors_oob, metadata_oob = evaluate_review.evaluate_review_content(
+            out_of_bounds, repo_root=None, diff_scope=True
+        )
+        self.assertTrue(
+            any("requires an explicit repository root" in e for e in errors_oob),
+            f"Expected explicit-root requirement error, got: {errors_oob}",
+        )
+        self.assertFalse(
+            any("exceeds diff file line count" in e for e in errors_oob),
+            f"Patch file must not be opened without an explicit root, got: {errors_oob}",
+        )
+        self.assertEqual(metadata_oob["diff_hunk_citations_validated"], 0)
+
+    def test_diff_scoped_canonical_zero_findings_pass_with_zero_diff_scope_checks(self) -> None:
+        """Canonical *(None. explanation)* confirmed sections pass diff-scoped mode with zero checks."""
+        canonical_zero = """# Security Review Report: Diff-Scoped Synthetic Target
+
+## 1. Confirmed Findings
+
+*(None. No confirmed vulnerability can be verified within the inspected diff.)*
+
+## 2. Unverified Concerns (UNKNOWN / UNVERIFIED)
+
+*(None)*
+
+## 3. Out-of-Scope Areas
+
+- Uninspected files.
+"""
+        repo_root = Path(__file__).resolve().parent.parent
+        errors, metadata = evaluate_review.evaluate_review_content(
+            canonical_zero, repo_root=repo_root, diff_scope=True
+        )
+        self.assertEqual(errors, [], f"Canonical zero-finding report must pass, got: {errors}")
+        self.assertEqual(metadata["confirmed_findings_count"], 0)
+        self.assertEqual(metadata["diff_scope_findings_checked"], 0)
+        self.assertEqual(metadata["diff_hunk_citations_validated"], 0)
+
+        # A canonical marker followed by separate prose lines is NOT canonical and
+        # must keep failing closed in diff-scoped mode.
+        marker_plus_prose = canonical_zero.replace(
+            "*(None. No confirmed vulnerability can be verified within the inspected diff.)*",
+            "*(None)*\nNo confirmed vulnerability can be verified within the inspected diff.",
+        )
+        errors_prose, _ = evaluate_review.evaluate_review_content(
+            marker_plus_prose, repo_root=repo_root, diff_scope=True
+        )
+        self.assertTrue(
+            any("malformed or unsupported finding format" in e for e in errors_prose),
+            f"Marker-plus-prose must stay non-canonical, got: {errors_prose}",
+        )
+
+    def test_diff_scoped_hunk_header_must_appear_in_cited_patch(self) -> None:
+        """A cited hunk header must actually appear in the cited patch on disk."""
+        repo_root = Path(__file__).resolve().parent.parent
+
+        # 1. Header that really exists in evals/fixtures/tenant-diff-scoped/diff.patch
+        # (confirmed directly: '@@ -33,8 +33,4 @@' is line 11 of the 32-line patch).
+        present = self._diff_scoped_review(
+            HUNK_LOCATION=(
+                "`evals/fixtures/tenant-diff-scoped/diff.patch` repository query hunk "
+                "header `@@ -33,8 +33,4 @@` at line 11"
+            )
+        )
+        errors, metadata = evaluate_review.evaluate_review_content(
+            present, repo_root=repo_root, diff_scope=True
+        )
+        self.assertEqual(errors, [], f"Real hunk header citation must pass, got: {errors}")
+        # 'at line 11' is one physical citation; the hunk header is verified in the patch.
+        self.assertEqual(metadata["diff_hunk_citations_validated"], 2)
+
+        # 2. Syntactically valid header that does not exist in the cited patch must fail.
+        absent = self._diff_scoped_review(
+            HUNK_LOCATION=(
+                "`evals/fixtures/tenant-diff-scoped/diff.patch` repository query hunk "
+                "header `@@ -404,2 +404,2 @@` at line 11"
+            )
+        )
+        errors_absent, _ = evaluate_review.evaluate_review_content(
+            absent, repo_root=repo_root, diff_scope=True
+        )
+        self.assertTrue(
+            any("does not appear in the cited patch artifact" in e for e in errors_absent),
+            f"Expected absent-header rejection, got: {errors_absent}",
+        )
+
+    def test_diff_scoped_hunk_header_must_begin_a_patch_line(self) -> None:
+        """A hunk-header token embedded inside an added source line is not a hunk header.
+
+        Substring matching would let the cited token pass because the patch contains
+        '+    # @@ -3,2 +3,2 @@'; the cited header must begin an actual patch line at
+        column 0 (optional diff section text after the closing '@@' is allowed).
+        """
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            temp_root = Path(tmp_dir)
+            src_dir = temp_root / "src"
+            src_dir.mkdir(parents=True)
+            (src_dir / "route.py").write_text(
+                "\n".join(f"# Line {i}" for i in range(1, 31)) + "\n", encoding="utf-8"
+            )
+            source_coords = (
+                "- Route / Ingress: `src/route.py:10`\n"
+                "  - Flawed Logic: `src/route.py:15`\n"
+                "  - Execution Sink: `src/route.py:25`"
+            )
+            chain = (
+                "1. Entry: at `src/route.py:10`.\n"
+                "  2. Processing: at `src/route.py:15`.\n"
+                "  3. Sink: at `src/route.py:25`."
+            )
+
+            # 1. The cited header appears only inside an added source line, so it is
+            # not a unified-diff hunk header and must fail with the absent-header
+            # diagnostic (a substring check would falsely pass it).
+            embedded_patch = temp_root / "embedded.patch"
+            embedded_patch.write_text(
+                "--- a/src/route.py\n"
+                "+++ b/src/route.py\n"
+                "@@ -1,2 +1,2 @@\n"
+                "+    # @@ -3,2 +3,2 @@ embedded in an added source line\n"
+                " # Line 1\n"
+                " # Line 2\n",
+                encoding="utf-8",
+            )
+            embedded = self._diff_scoped_review(
+                SOURCE_COORDS=source_coords,
+                CHAIN=chain,
+                HUNK_LOCATION=(
+                    "`embedded.patch` lines 3-4 (header token embedded in an added "
+                    "source line, hunk header `@@ -3,2 +3,2 @@` at line 4)"
+                ),
+            )
+            errors, metadata = evaluate_review.evaluate_review_content(
+                embedded, repo_root=temp_root, diff_scope=True
+            )
+            self.assertTrue(
+                any("does not appear in the cited patch artifact" in e for e in errors),
+                f"Expected absent-header rejection for an embedded token, got: {errors}",
+            )
+            self.assertFalse(
+                any("exceeds diff file line count" in e for e in errors),
+                f"Physical line citations must stay bounds-checked, got: {errors}",
+            )
+            # Only the two physical line citations ('lines 3-4', 'at line 4') validate;
+            # the embedded header token never does.
+            self.assertEqual(metadata["diff_hunk_citations_validated"], 2)
+
+            # 2. Control: the same cited header as a real patch line at column 0 (with
+            # optional section text after the closing '@@') passes.
+            real_patch = temp_root / "real.patch"
+            real_patch.write_text(
+                "--- a/src/route.py\n"
+                "+++ b/src/route.py\n"
+                "@@ -3,2 +3,2 @@ def handler()\n"
+                "+    # renamed comment\n"
+                " # Line 1\n"
+                " # Line 2\n",
+                encoding="utf-8",
+            )
+            real = self._diff_scoped_review(
+                SOURCE_COORDS=source_coords,
+                CHAIN=chain,
+                HUNK_LOCATION=(
+                    "`real.patch` lines 3-4 (real hunk header line, hunk header "
+                    "`@@ -3,2 +3,2 @@` at line 3)"
+                ),
+            )
+            errors_real, metadata_real = evaluate_review.evaluate_review_content(
+                real, repo_root=temp_root, diff_scope=True
+            )
+            self.assertEqual(
+                errors_real, [], f"Real hunk header line citation must pass, got: {errors_real}"
+            )
+            self.assertEqual(metadata_real["diff_hunk_citations_validated"], 3)
+
+    def test_diff_scoped_hunk_lines_are_bounds_checked_against_patch_on_disk(self) -> None:
+        """Cited diff-file line ranges must exist in the cited patch artifact on disk."""
+        repo_root = Path(__file__).resolve().parent.parent
+        patch_path = repo_root / "evals" / "fixtures" / "tenant-diff-scoped" / "diff.patch"
+        patch_lines = evaluate_review.count_physical_lines(patch_path)
+        self.assertGreater(patch_lines, 0)
+
+        valid = self._diff_scoped_review(
+            HUNK_LOCATION=(
+                f"`evals/fixtures/tenant-diff-scoped/diff.patch` lines 1-{patch_lines} "
+                "(repository method change, hunk header `@@ -33,8 +33,4 @@` at line 11)"
+            )
+        )
+        errors, metadata = evaluate_review.evaluate_review_content(
+            valid, repo_root=repo_root, diff_scope=True
+        )
+        self.assertEqual(errors, [], f"Expected in-bounds citation to pass, got: {errors}")
+        # 'lines 1-32' plus 'at line 11' are physical patch-file citations, and the
+        # cited hunk header is verified to appear in the patch: 2 line citations + 1 header.
+        self.assertEqual(metadata["diff_hunk_citations_validated"], 3)
+
+        out_of_bounds = self._diff_scoped_review(
+            HUNK_LOCATION=(
+                f"`evals/fixtures/tenant-diff-scoped/diff.patch` "
+                f"lines 1-{patch_lines + 7} (repository method change)"
+            )
+        )
+        errors, _ = evaluate_review.evaluate_review_content(
+            out_of_bounds, repo_root=repo_root, diff_scope=True
+        )
+        self.assertTrue(
+            any("exceeds diff file line count" in e for e in errors),
+            f"Expected out-of-bounds hunk citation rejection, got: {errors}",
+        )
+
+    def test_diff_scoped_missing_patch_file_rejected(self) -> None:
+        """A cited patch artifact that does not exist on disk must fail."""
+        review = self._diff_scoped_review(
+            HUNK_LOCATION=(
+                "`evals/fixtures/tenant-diff-scoped/does-not-exist.patch` lines 11-23 "
+                "(hunk header `@@ -33,8 +33,4 @@` at line 11)"
+            )
+        )
+        repo_root = Path(__file__).resolve().parent.parent
+        errors, _ = evaluate_review.evaluate_review_content(
+            review, repo_root=repo_root, diff_scope=True
+        )
+        self.assertTrue(
+            any("Cited diff artifact does not exist on disk" in e for e in errors),
+            f"Expected missing patch file rejection, got: {errors}",
+        )
+
+    def test_diff_scoped_patch_path_must_be_repo_relative(self) -> None:
+        """Absolute and parent-traversal patch artifact paths must be rejected."""
+        repo_root = Path(__file__).resolve().parent.parent
+        for bad_path in [
+            "C:/tmp/change.patch",
+            "../outside/change.patch",
+        ]:
+            with self.subTest(patch_path=bad_path):
+                review = self._diff_scoped_review(
+                    HUNK_LOCATION=(
+                        f"`{bad_path}` lines 11-23 (hunk header `@@ -33,8 +33,4 @@` at line 11)"
+                    )
+                )
+                errors, _ = evaluate_review.evaluate_review_content(
+                    review, repo_root=repo_root, diff_scope=True
+                )
+                self.assertTrue(
+                    any(
+                        ("absolute or drive-qualified path" in e)
+                        or ("parent directory traversal" in e)
+                        for e in errors
+                    ),
+                    f"Expected repo-relative patch path enforcement, got: {errors}",
+                )
+
+    def test_diff_scoped_patch_symlink_escape_rejected(self) -> None:
+        """A patch symlink pointing outside the repo root must fail before being read."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            temp_root = Path(tmp_dir) / "repo"
+            fixture_dir = temp_root / "evals" / "fixtures" / "tenant-diff-scoped"
+            fixture_dir.mkdir(parents=True)
+            (fixture_dir / "route.py").write_text(
+                "\n".join(f"# Line {i}" for i in range(1, 73)) + "\n", encoding="utf-8"
+            )
+            (fixture_dir / "route_prior.py").write_text("# Prior state\n", encoding="utf-8")
+
+            outside_dir = Path(tmp_dir) / "outside"
+            outside_dir.mkdir()
+            outside_patch = outside_dir / "change.patch"
+            outside_patch.write_text(
+                "--- a/route.py\n+++ b/route.py\n@@ -3,2 +3,2 @@\n x\n y\n",
+                encoding="utf-8",
+            )
+
+            link_file = fixture_dir / "diff.patch"
+            try:
+                link_file.symlink_to(outside_patch)
+            except OSError:
+                self.skipTest("Symlink creation not supported on this environment/platform")
+
+            review = self._diff_scoped_review(
+                HUNK_LOCATION=(
+                    "`evals/fixtures/tenant-diff-scoped/diff.patch` lines 3-4 "
+                    "(hunk header `@@ -3,2 +3,2 @@` at line 3)"
+                )
+            )
+            errors, metadata = evaluate_review.evaluate_review_content(
+                review, repo_root=temp_root, diff_scope=True
+            )
+            self.assertTrue(
+                any("Cited diff artifact path escapes repository root" in e for e in errors),
+                f"Expected patch symlink escape rejection, got: {errors}",
+            )
+            # Path confinement rejects the artifact, so the out-of-repo patch is never
+            # read to verify the hunk header and line citations would otherwise pass.
+            self.assertEqual(metadata["diff_hunk_citations_validated"], 0)
+            self.assertFalse(any("does not exist on disk" in e for e in errors))
+
+    def test_diff_scoped_fields_inside_code_fence_do_not_satisfy_contract(self) -> None:
+        """A fenced example showing the fields must not satisfy the real contract."""
+        review = self._diff_scoped_review()
+        review = review.replace(
+            DIFF_SCOPED_DEFAULT_CLASSIFICATION_LINE,
+            "```text\n- **Classification**: `INTRODUCED BY DIFF`\n```",
+        )
+        errors, _ = evaluate_review.evaluate_review_content(review, diff_scope=True)
+        self.assertTrue(
+            any("requires a '**Classification**' field" in e for e in errors),
+            f"Expected fenced example to be ignored, got: {errors}",
+        )
+
+    def test_diff_scoped_disabled_leaves_plain_reviews_unaffected(self) -> None:
+        """Without --diff-scoped, a whole-file review needs no diff fields (no regression)."""
+        repo_root = Path(__file__).resolve().parent.parent
+        plain = (
+            repo_root / "evals" / "samples" / "sample-tenant-unscoped-review.md"
+        ).read_text(encoding="utf-8")
+        errors, metadata = evaluate_review.evaluate_review_content(
+            plain,
+            repo_root=repo_root,
+            fixture_name="tenant-unscoped",
+            diff_scope=False,
+        )
+        self.assertEqual(errors, [])
+        self.assertFalse(metadata["diff_scope_enabled"])
+        self.assertEqual(metadata["diff_scope_findings_checked"], 0)
+        self.assertEqual(metadata["diff_hunk_citations_validated"], 0)
+
+    def test_diff_scoped_never_scores_classification_correctness(self) -> None:
+        """A structurally valid diff-scoped report with a wrong-but-labelled claim still passes.
+
+        Whether the label is semantically correct for the diff is out of scope for the
+        structural check and remains human-reviewed against the answer key.
+        """
+        review = self._diff_scoped_review(
+            CLASSIFICATION="`PRE-EXISTING` — flaw predates this diff (unverifiable by structure)."
+        )
+        repo_root = Path(__file__).resolve().parent.parent
+        # The default hunk location cites a patch artifact, which requires an explicit
+        # repo_root for on-disk verification (root confinement in Fix A).
+        errors, metadata = evaluate_review.evaluate_review_content(
+            review, repo_root=repo_root, diff_scope=True
+        )
+        self.assertEqual(errors, [], f"Structural check must not judge label correctness: {errors}")
+        self.assertEqual(metadata["diff_scope_findings_checked"], 1)
+
+    def test_cli_diff_scoped_flag_reports_counts_and_exit_code(self) -> None:
+        """CLI --diff-scoped prints contract counts and returns 1 when the contract is violated."""
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            temp_root = Path(tmp_dir)
+            src_dir = temp_root / "src"
+            src_dir.mkdir(parents=True)
+            route_file = src_dir / "route.py"
+            route_file.write_text("\n".join(f"# Line {i}" for i in range(1, 31)) + "\n", encoding="utf-8")
+            patch_file = temp_root / "change.patch"
+            patch_file.write_text("--- a/route.py\n+++ b/route.py\n@@ -3,2 +3,2 @@\n x\n y\n", encoding="utf-8")
+
+            valid = self._diff_scoped_review(
+                SOURCE_COORDS=(
+                    "- Route / Ingress: `src/route.py:10`\n"
+                    "  - Flawed Logic: `src/route.py:15`\n"
+                    "  - Execution Sink: `src/route.py:25`"
+                ),
+                CHAIN="1. Entry: at `src/route.py:10`.\n  2. Processing: at `src/route.py:15`.\n  3. Sink: at `src/route.py:25`.",
+                HUNK_LOCATION="`change.patch` lines 3-4 (hunk header `@@ -3,2 +3,2 @@` at line 3)",
+            )
+            valid_path = temp_root / "valid-diff-scoped.md"
+            valid_path.write_text(valid, encoding="utf-8")
+
+            stdout_buf = io.StringIO()
+            orig_stdout = sys.stdout
+            try:
+                sys.stdout = stdout_buf
+                exit_code = evaluate_review.main(
+                    [str(valid_path), "--repo-root", str(temp_root), "--diff-scoped"]
+                )
+            finally:
+                sys.stdout = orig_stdout
+            self.assertEqual(exit_code, 0)
+            output = stdout_buf.getvalue()
+            self.assertIn("Diff-Scoped Findings Checked: 1", output)
+            # 'lines 3-4' and 'at line 3' are physical patch-file citations and the
+            # cited hunk header is verified to appear in the patch: 2 + 1 verified.
+            self.assertIn("Diff Hunk Citations Verified on Disk: 3", output)
+
+            # Missing hunk location must fail with exit code 1
+            invalid = self._diff_scoped_review(
+                SOURCE_COORDS=(
+                    "- Route / Ingress: `src/route.py:10`\n"
+                    "  - Flawed Logic: `src/route.py:15`\n"
+                    "  - Execution Sink: `src/route.py:25`"
+                ),
+                CHAIN="1. Entry: at `src/route.py:10`.\n  2. Processing: at `src/route.py:15`.\n  3. Sink: at `src/route.py:25`.",
+                HUNK_LOCATION="Changed the repository method body.",
+            )
+            invalid_path = temp_root / "invalid-diff-scoped.md"
+            invalid_path.write_text(invalid, encoding="utf-8")
+
+            stderr_buf = io.StringIO()
+            orig_stderr = sys.stderr
+            try:
+                sys.stderr = stderr_buf
+                exit_code = evaluate_review.main(
+                    [str(invalid_path), "--repo-root", str(temp_root), "--diff-scoped"]
+                )
+            finally:
+                sys.stderr = orig_stderr
+            self.assertEqual(exit_code, 1)
+            self.assertIn("no usable diff evidence", stderr_buf.getvalue())
 
     def test_cli_main_failure_nonexistent_file(self) -> None:
         """CLI main() must return 1 when review file does not exist."""

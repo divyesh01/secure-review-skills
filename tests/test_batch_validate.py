@@ -9,6 +9,7 @@ Validates:
 - CLI entrypoint success and failure modes
 - JSON output formatting
 - Selective validation flags (--samples-only, --fixtures-only, --skills-only)
+- Optional diff-scoped contract mode (--diff-scoped) scoped to diff-scoped fixtures only
 """
 
 from __future__ import annotations
@@ -27,6 +28,10 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import batch_validate  # noqa: E402
+
+
+# Sample whose expected report is diff-scoped (prior-state vs current-state comparison).
+DIFF_SCOPED_SAMPLE_NAME = "sample-diff-scoped-review.md"
 
 
 VALID_REVIEW_TEMPLATE = """# Security Review Report: Test Target
@@ -467,6 +472,96 @@ class TestBatchValidate(unittest.TestCase):
             self.assertNotIn("path", result)
             self.assertNotIn(str(outside_dir), result)
             self.assertNotIn("credentials.json", result)
+
+
+# --- Diff-Scoped Contract Mode (--diff-scoped) ---
+
+    def test_diff_scoped_flag_applies_only_to_diff_scoped_fixtures(self) -> None:
+        """--diff-scoped must enforce the contract only for diff-scoped fixture samples."""
+        self._create_sample_reviews()
+
+        # Baseline: the synthetic whole-file review passes as-is.
+        results = batch_validate.validate_all_samples(self.repo_root, diff_scoped=False)
+        self.assertTrue(all(r["passed"] for r in results))
+
+        # With the flag: only the diff-scoped sample gains the contract check.
+        results = batch_validate.validate_all_samples(self.repo_root, diff_scoped=True)
+        enabled = {
+            r["sample"]: r["metadata"]["diff_scope_enabled"]
+            for r in results
+        }
+        self.assertTrue(enabled[DIFF_SCOPED_SAMPLE_NAME])
+        for sample_name in enabled:
+            if sample_name != DIFF_SCOPED_SAMPLE_NAME:
+                self.assertFalse(
+                    enabled[sample_name],
+                    f"Diff-scoped contract applied to non-diff sample {sample_name}",
+                )
+
+    def test_diff_scoped_sample_without_contract_fields_fails(self) -> None:
+        """A diff-scoped sample lacking the contract fields must fail batch validation."""
+        self._create_sample_reviews()
+        sample_path = self.samples_dir / DIFF_SCOPED_SAMPLE_NAME
+        content = sample_path.read_text(encoding="utf-8")
+        content = content.replace(
+            "- **Safe Remediation Idea**: Add tenant constraint to database query.",
+            "- **Safe Remediation Idea**: Add tenant constraint to database query.\n",
+        )
+        # Strip the diff-scoped fields entirely (none exist in the synthetic template).
+        sample_path.write_text(content, encoding="utf-8")
+
+        results = batch_validate.validate_all_samples(self.repo_root, diff_scoped=True)
+        failing = [r for r in results if r["sample"] == DIFF_SCOPED_SAMPLE_NAME]
+        self.assertEqual(len(failing), 1)
+        self.assertFalse(failing[0]["passed"])
+        self.assertTrue(
+            any("requires a '**Classification**' field" in e for e in failing[0]["errors"]),
+            f"Unexpected errors: {failing[0]['errors']}",
+        )
+
+    def test_cli_diff_scoped_flag_exit_code_and_summary(self) -> None:
+        """CLI --diff-scoped fails on a contract-free diff sample and passes with contract fields."""
+        self._create_sample_reviews()
+
+        # Synthetic template has no diff-scoped fields -> batch must exit 1.
+        stderr_buf = io.StringIO()
+        orig_stderr = sys.stderr
+        try:
+            sys.stderr = stderr_buf
+            exit_code = batch_validate.main(
+                ["--repo-root", str(self.repo_root), "--samples-only", "--diff-scoped"]
+            )
+        finally:
+            sys.stderr = orig_stderr
+        self.assertEqual(exit_code, 1)
+
+        # A contract-complete diff-scoped sample makes the same command pass.
+        repo_root = Path(__file__).resolve().parent.parent
+        real_diff_sample = repo_root / "evals" / "samples" / DIFF_SCOPED_SAMPLE_NAME
+        real_diff_fixture = repo_root / "evals" / "fixtures" / "tenant-diff-scoped"
+        (self.samples_dir / DIFF_SCOPED_SAMPLE_NAME).write_text(
+            real_diff_sample.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+        # Copy the real fixture so repo-relative coordinates resolve inside the temp repo.
+        dest_fixture = self.fixtures_dir / "tenant-diff-scoped"
+        dest_fixture.mkdir(parents=True, exist_ok=True)
+        for name in ("route.py", "route_prior.py", "diff.patch", "README.md"):
+            (dest_fixture / name).write_bytes((real_diff_fixture / name).read_bytes())
+
+        stdout_buf = io.StringIO()
+        orig_stdout = sys.stdout
+        try:
+            sys.stdout = stdout_buf
+            exit_code = batch_validate.main(
+                ["--repo-root", str(self.repo_root), "--samples-only", "--diff-scoped"]
+            )
+        finally:
+            sys.stdout = orig_stdout
+        self.assertEqual(exit_code, 0)
+        output = stdout_buf.getvalue()
+        self.assertIn("SAMPLE REVIEWS (9/9 passed)", output)
+        self.assertIn("tenant-diff-scoped", output)
+        self.assertIn("[PASS]", output)
 
 
 if __name__ == "__main__":

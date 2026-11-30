@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `--diff-scoped` validation mode to `scripts/evaluate_review.py` and a matching `--diff-scoped` flag on `scripts/batch_validate.py`, enforcing the diff-scoped authorization review contract already defined in `skills/authorization-review/SKILL.md`: per-finding `Classification` limited to `INTRODUCED BY DIFF` / `PRE-EXISTING` / `UNCHANGED` / `UNKNOWN`, a separate `Diff Hunk Location` field, and bounds-checking of cited hunk lines against the cited patch file on disk. Structural and epistemic only; classification correctness for a specific diff is never scored by regex. Documented in `README.md` and `docs/APPSEC_REVIEWER_GUIDE.md` and covered by new unit tests.
 - Add `--check` mode to `scripts/install_skills.py`: inspect a host destination without writing, reporting each skill as `OK` / `STALE` / `INVALID` / `MISSING` (validated and hash-compared against the repository source), and point the never-overwrite refusal error at `--check`.
 - Clarify installation and preview guidance, update the release checklist after CI passed, and complete the tester feedback instructions.
 - Add comprehensive Application Security Reviewer Guide and prompt cookbook (`docs/APPSEC_REVIEWER_GUIDE.md`) covering 5 practical review scenarios (PR diff review, multi-tenant BOLA deep-dive, BFLA audit, external policy triage, QA test planning).

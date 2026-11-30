@@ -136,6 +136,15 @@ The repository provides synthetic fixtures, a rubric, and an offline structural 
 
 **Diff-scoped regression workflow**: See the PR diff-scoped authorization review workflow in [docs/APPSEC_REVIEWER_GUIDE.md](docs/APPSEC_REVIEWER_GUIDE.md) and the corresponding sample report at [evals/samples/sample-diff-scoped-review.md](evals/samples/sample-diff-scoped-review.md).
 
+Validate a diff-scoped report against the diff-review contract (`--diff-scoped` additionally requires a per-finding `Classification` limited to `INTRODUCED BY DIFF`, `PRE-EXISTING`, `UNCHANGED`, `UNKNOWN`, a separate `Diff Hunk Location` field, and bounds-checks cited hunk lines against the cited patch file; it never scores whether a classification is correct for that diff):
+
+```bash
+python scripts/evaluate_review.py evals/samples/sample-diff-scoped-review.md --repo-root . --fixture tenant-diff-scoped --diff-scoped
+
+# Maintainer-wide: same contract check across every diff-scoped sample
+python scripts/batch_validate.py --repo-root . --diff-scoped
+```
+
 ```bash
 python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --repo-root .
 python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --repo-root . --fixture tenant-unscoped
