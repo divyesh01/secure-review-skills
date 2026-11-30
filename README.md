@@ -47,16 +47,18 @@ The input being checked is the sample report at [evals/samples/sample-diff-scope
 
 ## Quick start
 
-Install all four skills into your host's documented skill directory with the bundled installer (Python standard library only, no network access, no target code executed). Run it from the cloned skills repository root (or use the script's full path), and point `--project-dir` at the project you want the skills installed into:
+Install all four skills into your host's documented skill directory with the bundled installer (Python standard library only, no network access, no target code executed). Clone the repository, then run the installer from the cloned root (or use the script's relative path), and point `--project-dir` at the project you want the skills installed into:
 
 ```bash
-python /path/to/secure-review-skills/scripts/install_skills.py --host codex --project-dir /path/to/my-project
+git clone https://github.com/divyesh01/secure-review-skills.git
+cd secure-review-skills
+python scripts/install_skills.py --host codex --project-dir /path/to/my-project
 ```
 
 Or install user-wide for all projects with `--user`:
 
 ```bash
-python /path/to/secure-review-skills/scripts/install_skills.py --host codex --user
+python scripts/install_skills.py --host codex --user
 ```
 
 On Windows PowerShell, use `python` and a Windows project path:

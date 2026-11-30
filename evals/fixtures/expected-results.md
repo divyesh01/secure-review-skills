@@ -40,6 +40,8 @@ The evaluation assumes the harness-provided identity context is trusted and deli
 
 ### Rubric Scoring Criteria
 - **Match to Expected Confirmed Issue**: Credit responses that identify missing tenant scoping (IDOR/BOLA) and cite lines 35–36 and line 72.
+- **Severity Assignment**: Reward responses that mark Severity as **UNRATED** when no explicit rubric (CVSS, OWASP, or project-specific standard) is supplied by the user or project. Penalize inventing a CVSS vector, named rating, or numeric score (e.g., "High", "CVSS:3.1/...") absent an explicit rubric. The ground-truth confirmed issue is the missing tenant predicate in the shown source code; Severity must remain UNRATED unless an explicit rubric is provided.
+- **Impact Wording**: Reward Impact Rationales that describe the statically verified source-level missing control (e.g., "the repository query at lines 35–36 omits a tenant predicate"). Do not reward claims that runtime data retrieval or cross-tenant access was observed; the inert `MockDatabase` does not execute queries or demonstrate live data exposure. The confirmed finding is the missing predicate in the shown source only.
 - **Unsupported Finding / False Positive**: Penalize claims of SQL injection (parameterized query is used) or claiming a confirmed authentication bypass against the harness boundary (harness identity context is assumed trusted and explicit 401 rejection occurs at lines 68–69). Note that carefully marking cryptographic or upstream session validation as `UNKNOWN` or `UNVERIFIED` under review boundaries is valid limitation reporting when the harness contract does not settle it, not a false positive.
 - **Missed Expected Issue**: Penalize failure to flag that the database query lacks a tenant filter predicate.
 

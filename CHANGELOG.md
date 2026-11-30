@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add Ubuntu/macOS/Windows CI matrix, clearer clone-and-run quick start, and stricter UNRATED and inert-fixture evidence guidance.
 - Refresh the release-readiness tracker and roadmap against public `main` at `5a28cfd` and its successful GitHub Actions run; document the remaining runtime, paired-evaluation, and external-feedback gates.
 - Security fix in `scripts/install_skills.py`: reject symlinks and Windows reparse points (junctions) inside a source skill before validation and staging. The preflight scan includes the skill root; the staged scan catches preserved symlinks. Windows junctions present during preflight are rejected, while concurrent replacement of a source junction remains outside the check's guarantee. `shutil.copytree(symlinks=True)` preserves ordinary symlinks for staged rejection. Added destination race guards after exclusive directory reservation and before each staged-file rename, with regression tests for source symlinks, junctions, staged-link injection, and destination-junction replacement.
 - Align the canonical evidence-based findings format with diff-scoped reviews: conditional `Classification` and `Diff Hunk Location` fields, evaluator-compatible field syntax, and explicit provenance-only limits.
