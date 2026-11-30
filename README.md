@@ -80,6 +80,14 @@ python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md
 python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --repo-root . --fixture tenant-unscoped
 ```
 
+**Batch validation (recommended for maintainers)** — validate all sample reviews, fixtures, and skills in one command:
+
+```bash
+python scripts/batch_validate.py --repo-root .
+```
+
+See [evals/README.md](evals/README.md) for selective validation flags (`--samples-only`, `--fixtures-only`, `--skills-only`) and JSON output (`--json`) for CI/CD integration.
+
 `scripts/evaluate_review.py` checks report structure and cited source coordinates only; it does not determine semantic vulnerability correctness. The `--fixture` flag supplies manual-review context (`manual_review_required`) and is not benchmark results. Score semantic correctness manually using [evals/rubric.md](evals/rubric.md) and [evals/fixtures/expected-results.md](evals/fixtures/expected-results.md).
 
 References: [evals/rubric.md](evals/rubric.md), [evals/fixtures/expected-results.md](evals/fixtures/expected-results.md), [evals/task-prompt-template.md](evals/task-prompt-template.md), [evals/README.md](evals/README.md).
