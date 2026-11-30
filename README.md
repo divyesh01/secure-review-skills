@@ -103,19 +103,19 @@ mkdir -p /path/to/my-project/.agents/skills
 cp -r /path/to/secure-review-skills/skills/authorization-review /path/to/secure-review-skills/skills/api-threat-model /path/to/secure-review-skills/skills/security-test-planner /path/to/secure-review-skills/skills/evidence-based-findings /path/to/my-project/.agents/skills/
 ```
 
-Or use GitHub CLI (`gh` 2.90.0+, public preview; preview first):
+Or use GitHub CLI (`gh` 2.102.0+ recommended for `gh skill search`; preview first). GitHub CLI skills are in public preview and skills are unverified — always preview before installing. Advisory GHSA-qcwj-mr2r-2cx7: `gh` 2.90.0–2.101.0 have an argument-injection issue in interactive `gh skill search` that can write attacker-controlled skills outside the chosen destination if a malicious result is selected; non-interactive/JSON search is unaffected; fixed in 2.102.0. Direct `gh skill preview` and `gh skill install` are not affected.
 
 ```bash
 gh skill preview divyesh01/secure-review-skills authorization-review
 ```
 
-Inspect the preview before installing; GitHub does not verify skills. If the instructions and scope look right, install:
+Inspect the preview before installing; GitHub does not verify skill contents. If the instructions and scope look right, install:
 
 ```bash
 gh skill install divyesh01/secure-review-skills authorization-review --agent codex --scope project
 ```
 
-See GitHub's [agent skills installation guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) for current CLI requirements and supported hosts.
+See GitHub's [agent skills installation guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) for current CLI requirements and supported hosts. Reference: [gh skill manual](https://cli.github.com/manual/gh_skill), [GHSA-qcwj-mr2r-2cx7 advisory](https://github.com/cli/cli/security/advisories/GHSA-qcwj-mr2r-2cx7).
 
 These are documented install paths only; runtime host compatibility is explicitly unverified and no benchmark results are published (see [Compatibility](#compatibility)).
 

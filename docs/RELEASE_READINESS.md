@@ -129,3 +129,27 @@ flowchart LR
 - [ ] Tag `v0.1.0` on the repository.
 - [ ] Publish the `v0.1.0` release notes on GitHub.
 - [ ] Verify `git ls-remote --tags origin` shows the new tag.
+
+---
+
+## First-Visitor Audit: Ten Project Rules
+
+Compact, evidence-grounded snapshot for a first-time visitor. Statuses are `DONE`, `PARTIAL`, or `INCOMPLETE`. Human-dependent gates (stars, feedback, compatibility, releases, promotion) are noted without claiming satisfaction.
+
+| Rule | Status | Concise Evidence / Gap |
+| :--- | :---: | :--- |
+| **1. Problem/value** | `DONE` | Four skills (`api-threat-model`, `authorization-review`, `security-test-planner`, `evidence-based-findings`) implement local-source, passive-only review for REST, GraphQL, and gRPC; no active scanning or external calls. |
+| **2. Name** | `DONE` | Repository name and all public references use `secure-review-skills`; matches scope and intent. |
+| **3. README** | `PARTIAL` | `README.md` has value statement, install paths, runnable sample command/output, tech/docs, roadmap, MIT, star CTA, and a branded social-preview illustration (`assets/social-preview.png`); the illustration is not a product screenshot or animated GIF of the tool in action. |
+| **4. Demo** | `PARTIAL` | Sample review in README is a real command/output capture; no animated GIF, video embed, or live demo page exists. |
+| **5. Installation** | `PARTIAL` | Python installer (`scripts/install_skills.py`) tested safely: Codex selective install, `--check` recognized identical skills, overwrite refusal verified, and dry-runs passed for all three host mappings (Codex/Claude/Copilot) in both project and user scopes. Actual supported-host runtime execution, manual copy path, and `gh skill` route remain unverified; `gh` CLI unavailable in this environment. |
+| **6. Code quality/security** | `DONE` | Local: 146 unit tests pass (7 platform skips); batch validation 11/11. Workflow matrix covers Ubuntu/macOS/Windows. Latest fully green 3-platform CI run: 46505079252 on commit 61cb43e; subsequent commits are docs-only. Current main (610b74f) has Ubuntu/Windows passing; macOS rerun queued/cancelled — latest main is not fully green. |
+| **7. Trust files** | `DONE` | All seven files exist at repo root (README, MIT LICENSE, CONTRIBUTING, SECURITY, CHANGELOG, CODE_OF_CONDUCT, .gitignore); project uses no secrets or config requiring `.env.example`. |
+| **8. Discoverability** | `PARTIAL` | Description and 16 relevant topics configured; `assets/social-preview.png` exists in repo and is linked in README; GitHub Settings > Social preview upload not yet configured; no release/tag pending earlier gates. |
+| **9. Community** | `PARTIAL` | Issue forms, roadmap, and issue #1 (tester request) exist; zero external feedback/comments received. |
+| **10. Promotion** | `INCOMPLETE` | Star CTA in README; zero external promotion posts published (Reddit/HN/Product Hunt/LinkedIn/X/Dev.to/Discord); issue #1 is internal tracker only. |
+
+## Changelog
+
+- **2026-11-30**: First-visitor audit (Ten Project Rules) added to `RELEASE_READINESS.md` with evidence-grounded statuses and gaps.
+- **2026-11-30**: Public-preview notice and security advisory (GHSA-qcwj-mr2r-2cx7) for `gh skill` commands added to `README.md`; recommends `gh` 2.102.0+ for interactive search; `gh skill preview` and `gh skill install` unaffected.
