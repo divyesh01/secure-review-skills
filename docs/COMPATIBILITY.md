@@ -16,7 +16,7 @@ The following table details documented skill folder paths and current empirical 
 
 | Host Environment | Project-Level Scope | User-Wide Scope | Official Documentation | Runtime Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **OpenAI Codex** | `.agents/skills/<skill-name>/` | `~/.agents/skills/<skill-name>/` | [Codex CLI Reference](https://developers.openai.com/api/reference/cli) | `NOT VERIFIED` |
+| **OpenAI Codex** | `.agents/skills/<skill-name>/` | `~/.agents/skills/<skill-name>/` | [Codex CLI Reference](https://developers.openai.com/api/reference/cli) | `SMOKE VERIFIED (1 synthetic)` |
 | **Anthropic Claude Code** | `.claude/skills/<skill-name>/` | `~/.claude/skills/<skill-name>/` | [Claude Code Skills Guide](https://code.claude.com/docs/en/skills) | `NOT VERIFIED` |
 | **GitHub Copilot** | `.github/skills/`, `.agents/skills/`, or `.claude/skills/` | `~/.copilot/skills/` or `~/.agents/skills/` | [GitHub Copilot Skills Guide](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) | `NOT VERIFIED` |
 
@@ -32,10 +32,12 @@ The following table details documented skill folder paths and current empirical 
   - The comprehensive test suite (`tests/test_validate_skills.py`) passed 27 out of 27 unit tests.
 
 ### 2. OpenAI Codex CLI (v0.171.0-alpha.13.2)
-- **Status**: `NOT VERIFIED`
-- **Empirical Attempt**: Two local read-only smoke tests were attempted. The fresh retry placed all four skills under `.agents/skills/` in an isolated project and included one synthetic route at `src/route.py`; the prompt requested use of all four skills.
-- **Observed Blocker**: The Codex CLI's shell reader failed with `app runtime provisioning service is unavailable; refusing helper fallback` before it could read the skill instructions or route source. The failure repeated across attempted reads.
-- **Diagnostic Finding**: The CLI announced that it would read the requested instructions, but the actual `SKILL.md` ingestion, source review, and resulting behavior could not be observed. Runtime compatibility remains `NOT VERIFIED`; this is an environment blocker, not a demonstrated skill incompatibility.
+- **Status**: `SMOKE VERIFIED (1 synthetic)` — as of **2026-11-30**
+- **Empirical Attempt (2026-11-28)**: Two local read-only smoke tests were attempted. The fresh retry placed all four skills under `.agents/skills/` in an isolated project and included one synthetic route at `src/route.py`; the prompt requested use of all four skills.
+- **Observed Blocker (2026-11-28)**: The Codex CLI's shell reader failed with `app runtime provisioning service is unavailable; refusing helper fallback` before it could read the skill instructions or route source. The failure repeated across attempted reads.
+- **Diagnostic Finding (2026-11-28)**: The CLI announced that it would read the requested instructions, but the actual `SKILL.md` ingestion, source review, and resulting behavior could not be observed. Runtime compatibility remained `NOT VERIFIED`; this was an environment blocker, not a demonstrated skill incompatibility.
+- **Verified Smoke Test (2026-11-30)**: From a clean scratch Git project, the installer command `python scripts/install_skills.py --host codex --project-dir <scratch>` installed and validated all four skills into the project's `.agents/skills/`; no files were installed into user directories. Codex CLI v0.171.0-alpha.13.2 was already authenticated. A read-only Codex CLI run `codex exec --sandbox read-only -C <scratch> --json -- '<prompt>'` invoked `$authorization-review` against one synthetic handler: `GET /tenants/{tenantId}/records/{id}`. The skill authenticated the principal, returned a global record by ID, and left `tenant_id` unused. Exit code 0. The host reported the `authorization-review` skill available and identified the expected cross-tenant object-access flaw, while noting no source file or coordinates were supplied.
+- **Scope of Verification**: This proves skill discovery and behavior for **one synthetic Codex smoke only**. It is **not** a paired benchmark, broad semantic evaluation, or verification of other hosts. Claude Code and Copilot remain `NOT VERIFIED`; the two-host gate, paired trials, external feedback, and v0.1.0 release gates remain open.
 
 ### 3. Anthropic Claude Code (v2.1.266)
 - **Status**: `NOT VERIFIED`
@@ -51,13 +53,14 @@ The following table details documented skill folder paths and current empirical 
 
 ---
 
-## Current Tooling Status (2026-11-29)
+## Current Tooling Status (2026-11-30)
 
 This section is separate from the dated 2026-11-28 runtime report above and does not change any host compatibility verdict.
 
-- **Validator and unit tests**: The current suite has 32 validator tests and 67 total tests; all pass, with one Windows symlink-dependent test skipped because symlink creation is unavailable on this host.
-- **Remote CI**: [GitHub Actions run `46297191361`](https://github.com/divyesh01/secure-review-skills/actions/runs/46297191361) on commit `0b0306e` passed the validator and unit-test job.
-- **Host runtime status**: Still `NOT VERIFIED` for all hosts, unchanged from the 2026-11-28 report.
+- **Validator and unit tests**: The verified implementation snapshot `8109d1042cc86b7fb6d3547b13d0dd0cfdb03a85` runs 146 unit tests (all pass, 7 platform-dependent skips). Four skills and fixtures pass validation; batch validation is 11/11 in default and diff-scoped modes.
+- **Remote CI**: [GitHub Actions run `46528521517`](https://github.com/divyesh01/secure-review-skills/actions/runs/46528521517) on commit `b3ac4e082b1cb4df03eca5df676fd501983915d3` (current docs HEAD) completed success — docs-only validation.
+- **Implementation snapshot CI**: [GitHub Actions run `46523494831`](https://github.com/divyesh01/secure-review-skills/actions/runs/46523494831) on commit `8109d1042cc86b7fb6d3547b13d0dd0cfdb03a85` passed the validator and unit-test jobs on Ubuntu, macOS, and Windows.
+- **Host runtime status**: **Codex: `SMOKE VERIFIED (1 synthetic)`** as of 2026-11-30; **Claude Code and Copilot remain `NOT VERIFIED`**. The two-host gate for v0.1.0 release remains unmet.
 
 ---
 
@@ -71,7 +74,7 @@ flowchart TD
     B -->|Passed| C{"Host Runtime Attempt"}
     B -->|Failed| D["Format Incompatibility"]
 
-    C --> E["Codex CLI (0.171.0-alpha.13.2)<br>Blocker: Shell runtime provisioning failed"]
+    C --> E["Codex CLI (0.171.0-alpha.13.2)<br>2026-11-28: Shell runtime provisioning failed<br>2026-11-30: SMOKE VERIFIED (1 synthetic)"]
     C --> F["Claude Code (2.1.266)<br>Blocker: Client unauthenticated (Not logged in)"]
     C --> G["GitHub Copilot CLI<br>Blocker: Host CLI not installed"]
 
@@ -79,7 +82,8 @@ flowchart TD
     F --> H
     G --> H
 
-    H --> I["Status: NOT VERIFIED<br>(Zero runtime behavior claims)"]
+    E --> I["Status: SMOKE VERIFIED (1 synthetic)<br>Codex only; 2-host gate unmet"]
+    H --> J["Status: NOT VERIFIED<br>(Claude Code, Copilot)"]
 ```
 
 1. **Environment & Harness Blockers**:
@@ -93,6 +97,8 @@ flowchart TD
 
 ## Boundary on Support Claims
 
-Until live, logged end-to-end trials demonstrate that an agent successfully discovers, ingests, and follows the instructions in `SKILL.md` to review code:
-- We make **no claims** that Secure Review Skills is officially supported by or runtime-compatible with OpenAI Codex, Anthropic Claude Code, or GitHub Copilot.
+Until live, logged end-to-end trials demonstrate that an agent successfully discovers, ingests, and follows the instructions in `SKILL.md` to review code **in a given host environment**:
+- **Codex**: One verified synthetic smoke test (2026-11-30) demonstrates skill discovery, ingestion, and a single evidence-grounded finding on a synthetic handler. This is **not** broad runtime compatibility or official support for Codex.
+- **Claude Code & Copilot**: Remain `NOT VERIFIED`; no successful runtime trials have been logged.
+- We make **no claims** that Secure Review Skills is officially supported by or broadly runtime-compatible with OpenAI Codex, Anthropic Claude Code, or GitHub Copilot.
 - Documented paths are provided solely based on published vendor specifications to assist developers interested in manual testing and feedback.
