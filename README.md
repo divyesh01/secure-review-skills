@@ -10,6 +10,29 @@ Four passive skills for static API authorization review in local source code. Th
 
 If these skills are useful to you, consider starring this repository.
 
+## Try the sample report check
+
+From the repository root, run this before installing skills. It checks a bundled diff-scoped sample report against its fixture (Python standard library only; no network access and no target code executed):
+
+```bash
+python scripts/evaluate_review.py evals/samples/sample-diff-scoped-review.md --repo-root . --fixture tenant-diff-scoped --diff-scoped
+```
+
+Verified output from that exact command (exit code 0):
+
+```text
+[PASS] Review validation succeeded for 'sample-diff-scoped-review.md'.
+       Confirmed Findings: 1
+       Unverified Concerns: 1
+       Coordinates Verified on Disk: 9
+       Diff-Scoped Findings Checked: 1
+       Diff Hunk Citations Verified on Disk: 10
+       Fixture Context: tenant-diff-scoped (manual review required)
+       Notice: Evaluate semantic vulnerability correctness manually using evals/rubric.md.
+```
+
+The input being checked is the sample report at [evals/samples/sample-diff-scoped-review.md](evals/samples/sample-diff-scoped-review.md). This check verifies report structure and cited source/hunk coordinates only; it does not judge whether any finding is semantically correct. Semantic correctness still requires human review against [evals/rubric.md](evals/rubric.md) and [evals/fixtures/expected-results.md](evals/fixtures/expected-results.md). The fuller walkthrough is in [Example](#example) and [Evaluation](#evaluation); installation starts in [Quick start](#quick-start).
+
 ## Contents
 
 - [Quick start](#quick-start)
