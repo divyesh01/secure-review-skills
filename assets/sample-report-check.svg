@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 720" width="1024" height="720" role="img" aria-labelledby="src-title src-desc">
+  <title id="src-title">Sample report check — fixture/structure validator output (illustrated view)</title>
+  <desc id="src-desc">Illustrated view of the repository's fixture/structure validator output for the diff-scoped sample report check. Shows the exact command: python scripts/evaluate_review.py evals/samples/sample-diff-scoped-review.md --repo-root . --fixture tenant-diff-scoped --diff-scoped and its verified output. This is a structural/coordinate validator only; it does not judge semantic vulnerability correctness.</desc>
+
+  <defs>
+    <linearGradient id="term-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0B1220"/>
+      <stop offset="1" stop-color="#0E1626"/>
+    </linearGradient>
+    <linearGradient id="titlebar-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#131A29"/>
+      <stop offset="1" stop-color="#0E1626"/>
+    </linearGradient>
+    <linearGradient id="accent-edge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5EEAD4"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Terminal window background -->
+  <rect x="24" y="24" width="976" height="672" rx="12" fill="url(#term-bg)" stroke="#1E293B" stroke-width="1.5"/>
+  <rect x="24" y="24" width="976" height="4" rx="2" fill="url(#accent-edge)" opacity="0.9"/>
+
+  <!-- Title bar buttons -->
+  <g>
+    <circle cx="56" cy="52" r="8" fill="#FF5F57"/>
+    <circle cx="84" cy="52" r="8" fill="#FEBC2E"/>
+    <circle cx="112" cy="52" r="8" fill="#28CA42"/>
+  </g>
+
+  <!-- Title bar text -->
+  <text x="512" y="60" font-family="'Segoe UI', system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#94A3B8" text-anchor="middle">sample-report-check — fixture/structure validator (illustrated)</text>
+
+  <!-- Terminal content area -->
+  <rect x="40" y="100" width="944" height="576" rx="6" fill="#080D17" stroke="#1E293B" stroke-width="1"/>
+
+  <!-- Font settings for monospace content -->
+  <style>
+    <![CDATA[
+      .mono { font-family: 'Consolas', 'Monaco', 'Menlo', 'Ubuntu Mono', 'Source Code Pro', monospace; }
+      .prompt { fill: #5EEAD4; }
+      .command { fill: #F1F5F9; }
+      .output { fill: #E2E8F0; }
+      .pass { fill: #22D3EE; font-weight: 600; }
+      .label { fill: #94A3B8; }
+      .value { fill: #F1F5F9; }
+      .notice { fill: #FBBF24; }
+      .caption { fill: #64748B; font-size: 12px; }
+    ]]>
+  </style>
+
+  <!-- Prompt line (wrapped command across 3 lines) -->
+  <text x="56" y="138" class="mono prompt" font-size="14">$</text>
+  <text x="78" y="138" class="mono command" font-size="14">
+    <tspan x="78">python scripts/evaluate_review.py evals/samples/sample-diff-scoped-review.md</tspan>
+    <tspan x="78" dy="1.2em">--repo-root . --fixture tenant-diff-scoped</tspan>
+    <tspan x="78" dy="1.2em">--diff-scoped</tspan>
+  </text>
+
+  <!-- Separator (below all 3 wrapped command lines) -->
+  <line x1="56" y1="190" x2="960" y2="190" stroke="#1E293B" stroke-width="1" opacity="0.6"/>
+
+  <!-- Output lines -->
+  <text x="56" y="224" class="mono pass" font-size="14">[PASS] Review validation succeeded for 'sample-diff-scoped-review.md'.</text>
+
+  <text x="56" y="256" class="mono output" font-size="14">
+    <tspan class="label">Confirmed Findings:</tspan>
+    <tspan class="value"> 1</tspan>
+  </text>
+
+  <text x="56" y="288" class="mono output" font-size="14">
+    <tspan class="label">Unverified Concerns:</tspan>
+    <tspan class="value"> 1</tspan>
+  </text>
+
+  <text x="56" y="320" class="mono output" font-size="14">
+    <tspan class="label">Coordinates Verified on Disk:</tspan>
+    <tspan class="value"> 9</tspan>
+  </text>
+
+  <text x="56" y="352" class="mono output" font-size="14">
+    <tspan class="label">Diff-Scoped Findings Checked:</tspan>
+    <tspan class="value"> 1</tspan>
+  </text>
+
+  <text x="56" y="384" class="mono output" font-size="14">
+    <tspan class="label">Diff Hunk Citations Verified on Disk:</tspan>
+    <tspan class="value"> 10</tspan>
+  </text>
+
+  <text x="56" y="416" class="mono output" font-size="14">
+    <tspan class="label">Fixture Context:</tspan>
+    <tspan class="value"> tenant-diff-scoped (manual review required)</tspan>
+  </text>
+
+  <text x="56" y="448" class="mono notice" font-size="14">Notice: Evaluate semantic vulnerability correctness manually using evals/rubric.md.</text>
+
+  <!-- Bottom caption/label -->
+  <line x1="56" y1="492" x2="960" y2="492" stroke="#1E293B" stroke-width="1" opacity="0.4"/>
+  <text x="512" y="526" class="mono caption" text-anchor="middle">Illustrated view of the repository's fixture/structure validator output — not an AI review or semantic correctness proof.</text>
+  <text x="512" y="550" class="mono caption" text-anchor="middle">Structural/coordinate validation only. Semantic correctness requires human review against evals/rubric.md.</text>
+
+  <!-- Exit code indicator -->
+  <g transform="translate(512, 610)">
+    <rect x="-80" y="-16" width="160" height="32" rx="6" fill="#111C2E" stroke="#22D3EE" stroke-width="1.5" opacity="0.9"/>
+    <text x="0" y="6" class="mono" font-size="13" font-weight="600" fill="#22D3EE" text-anchor="middle">Exit code: 0</text>
+  </g>
+</svg>

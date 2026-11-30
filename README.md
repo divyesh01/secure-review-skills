@@ -14,6 +14,10 @@ If these skills are useful to you, consider starring this repository.
 
 ## Try the sample report check
 
+<p align="center">
+  <img src="assets/sample-report-check.svg" alt="Illustrated view of the repository's fixture/structure validator output for the diff-scoped sample report check. Shows the exact command and its verified output. Structural/coordinate validation only — not an AI review or semantic correctness proof." width="960">
+</p>
+
 From the repository root, run this before installing skills. It checks a bundled diff-scoped sample report against its fixture (Python standard library only; no network access and no target code executed):
 
 ```bash

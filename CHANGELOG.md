@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add an accessible terminal-style SVG of the verified diff-scoped sample-check output to the README; clarify it checks structure/coordinates, not semantic correctness.
 - Update the readiness snapshot with the successful Ubuntu/macOS/Windows CI run for commit `0449298`.
 - Add **First-Visitor Audit: Ten Project Rules** section to `docs/RELEASE_READINESS.md` with evidence-grounded statuses and gaps; no code changes.
 - Documentation correction in `README.md` and `CHANGELOG.md`: clarify `gh` skill installation guidance — recommend `gh` 2.102.0+ for `gh skill search` due to argument-injection advisory GHSA-qcwj-mr2r-2cx7 affecting interactive search in 2.90.0–2.101.0; note `gh skill preview` and `gh skill install` are unaffected; skills are unverified public preview; always preview before install; link official manual and advisory. No code changes.
