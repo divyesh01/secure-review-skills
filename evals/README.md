@@ -51,6 +51,56 @@ python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md
 python scripts/evaluate_review.py evals/samples/sample-tenant-unscoped-review.md --fixture tenant-unscoped
 ```
 
+## Paired Evaluation Runner (scripts/run_paired_eval.py)
+
+The repository includes a paired evaluation runner that automates the baseline vs. skill-assisted comparison protocol. It creates isolated temporary workspaces, installs the four target skills into the target arm's project workspace (`.agents/skills/`), verifies user-level skill absence (fail-closed), and invokes **Codex CLI** in read-only sandbox mode.
+
+> [!NOTE]
+> **Host support**: Only `--host codex` is supported for runtime evaluation. The `--host` flag accepts only `codex`; `claude` and `copilot` are documented as a **release gate** — their skill installation paths are defined in the code for reference, but the runner invokes `codex exec` exclusively and does not execute under other hosts. Support for other hosts requires separate implementation and validation.
+
+### Usage
+
+```bash
+# Dry-run (default): simulates the full setup without executing Codex CLI
+python scripts/run_paired_eval.py --fixture tenant-unscoped --host codex --dry-run
+
+# Execute: actually runs Codex CLI (requires --execute flag explicitly)
+python scripts/run_paired_eval.py --fixture tenant-unscoped --host codex --execute
+
+# Custom output directory (default: evals/results/)
+python scripts/run_paired_eval.py --fixture tenant-unscoped --output-dir ./my-eval-outputs --execute
+```
+
+### Output Lifecycle
+
+- **Default output directory**: `evals/results/` (repo-relative, gitignored)
+- **Per-invocation run directory**: `evals/results/run_<timestamp>_<random>/` containing:
+  - `baseline/` — `stdout.txt`, `stderr.txt`, `metadata.json`
+  - `target/` — `stdout.txt`, `stderr.txt`, `metadata.json`
+  - `paired_eval_<fixture>_<timestamp>.json` — aggregated results
+- **Temporary workspaces**: Created under system temp directory (`paired-eval-*`), **fully cleaned up** after each run
+- **Git tracking**: Only the default `evals/results/` directory is in `.gitignore`. Custom output paths specified via `--output-dir` are **not** automatically ignored; add them to `.gitignore` manually if needed.
+
+### Prerequisites
+
+1. **Codex CLI** installed and authenticated (`codex --version` works)
+2. **Target skills** present in `skills/` directory (api-threat-model, authorization-review, evidence-based-findings, security-test-planner)
+3. **Fixtures** present in `evals/fixtures/` with expected structure
+4. **No user-level target skills** in `~/.agents/skills/` or `~/.codex/skills/` (fail-closed check; only Codex user directories are checked since only `--host codex` is supported)
+
+### Ambient-Context Limitation (Disclosed)
+
+The runner **cannot fully isolate** the user's ambient skill environment. Both baseline and target arms share the same user-level skill directories. If any of the four target skills are installed globally (user-level), the runner reports a `FAIL-CLOSED` blocker and exits without executing Codex. The runner checks Codex user directories only:
+
+- `~/.agents/skills/` (Codex default)
+- `~/.codex/skills/` (CODEX_HOME default)
+- `$CODEX_HOME/skills/` (if CODEX_HOME env var is set)
+
+**Limitation**: The runner cannot disable user-level skills via Codex CLI flags. If user-level target skills exist and cannot be removed, the evaluation cannot establish reliable baseline isolation. This is explicitly reported as a blocker; the runner does not proceed with a compromised baseline.
+
+> [!WARNING]
+> The runner never writes to or modifies user-level skill directories. It only reads them for the absence check. It never changes `HOME` or `CODEX_HOME`.
+
 ### Batch Validation (Recommended for Maintainers)
 
 Validate all sample reviews, fixtures, and skills in a single command:

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add Codex-only paired evaluation runner with read-only opt-in execution, persistent ignored outputs, baseline checks for `.agents/skills` and `CODEX_HOME`, and manual semantic scoring; no Claude/Copilot runtime support claimed; no model-evaluation results recorded.
 - Refresh readiness CI evidence with the all-platform run for commit `0e99ae7`.
 - Add an accessible terminal-style SVG of the verified diff-scoped sample-check output to the README; clarify it checks structure/coordinates, not semantic correctness.
 - Update the readiness snapshot with the successful Ubuntu/macOS/Windows CI run for commit `0449298`.
